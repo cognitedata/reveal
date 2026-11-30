@@ -55,8 +55,8 @@ export class CadNode extends Object3D<Object3DEventMap & { update: undefined }> 
   private readonly _lockedTreeIndices = new Set<number>();
   private readonly _lockedSectorIds = new Set<number>();
 
-  private _renderOnlyVisibleInstances = false;
-  private _keepLoadedSectors = false;
+  private _renderOnlyVisibleInstances = true;
+  private _keepLoadedSectors = true;
 
   public readonly type = 'CadNode';
 
@@ -113,6 +113,7 @@ export class CadNode extends Object3D<Object3DEventMap & { update: undefined }> 
         }
       }
     );
+    this._geometryBatchingManager.setCompactProxiesEnabled(this._renderOnlyVisibleInstances);
     this._rootSector = new RootSectorNode(model);
 
     this._rootSector.add(this._batchedGeometryMeshGroup);

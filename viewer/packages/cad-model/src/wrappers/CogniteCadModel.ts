@@ -79,10 +79,10 @@ export class CogniteCadModel implements CdfModelNodeCollectionDataProvider {
    * through a compact copy that only contains the visible nodes, so hidden nodes are not
    * processed by the GPU. This greatly improves performance when most of a large model is
    * hidden (e.g. isolating a few nodes), at the cost of some extra CPU work when styling or
-   * loaded geometry changes. Disabled by default.
+   * loaded geometry changes. Enabled by default.
    * @example
    * ```js
-   * model.renderOnlyVisibleInstances = true;
+   * model.renderOnlyVisibleInstances = false;
    * ```
    * @beta
    */
@@ -110,11 +110,12 @@ export class CogniteCadModel implements CdfModelNodeCollectionDataProvider {
    * hidden (see {@link CogniteCadModel.renderOnlyVisibleInstances}).
    * Turning this off does not unload kept sectors immediately; they are unloaded by the next sector
    * update, for example when the camera moves. Setting a limited budget starts such an update.
-   * Disabled by default.
+   * Enabled by default, so it takes effect as soon as the budget is unlimited.
    * @example
    * ```js
    * viewer.cadBudget = { ...viewer.cadBudget, maximumRenderCost: Infinity };
-   * model.keepLoadedSectors = true;
+   * // Unload sectors that leave the view, as with a limited budget
+   * model.keepLoadedSectors = false;
    * ```
    * @beta
    */
