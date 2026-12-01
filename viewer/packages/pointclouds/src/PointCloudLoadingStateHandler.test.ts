@@ -110,4 +110,13 @@ describe(PointCloudLoadingStateHandler.name, () => {
 
     expect(handler.needsRedraw([])).toBe(true);
   });
+
+  test('needsRedraw is false after drawing points that loaded since the last refresh', () => {
+    const handler = new PointCloudLoadingStateHandler(pollLoadingStatusInterval);
+    handler.refreshPointBuffersHash([createPointCloudNode([10])]);
+
+    handler.updatePointBuffersHash([createPointCloudNode([20])]);
+
+    expect(handler.needsRedraw([])).toBe(false);
+  });
 });

@@ -94,6 +94,7 @@ export class PointCloudLoadingStateHandler {
 
   updatePointBuffersHash(pointCloudNodes: PointCloudNode<DataSourceType>[]): void {
     this._lastDrawPointBuffersHash = this.getPointBuffersHash(pointCloudNodes);
+    this._currentPointBuffersHash = this._lastDrawPointBuffersHash;
   }
 
   /**
