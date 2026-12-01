@@ -20,8 +20,6 @@ import type { DataSourceType } from '@reveal/data-providers';
  */
 export class PointCloudLoadingStateHandler {
   private _lastDrawPointBuffersHash = 0;
-  // Cache of getPointBuffersHash(), refreshed only when the (throttled) Potree visibility/loading update actually runs
-  private _currentPointBuffersHash = 0;
   private readonly _forceLoadingSubject = new Subject<void>();
   private readonly _loadingObservable: Observable<LoadingState>;
 
@@ -34,19 +32,13 @@ export class PointCloudLoadingStateHandler {
   constructor(pollLoadingStatusInterval: number = 200) {
     this._loadingObservable = this.createLoadingStateObservable(pollLoadingStatusInterval);
     this._lastDrawPointBuffersHash = this.getPointBuffersHash([]);
-    this._currentPointBuffersHash = this._lastDrawPointBuffersHash;
   }
 
-  needsRedraw(_pointCloudNodes: PointCloudNode[]): boolean {
+  needsRedraw(pointCloudNodes: PointCloudNode[]): boolean {
     return (
-      this._lastDrawPointBuffersHash !== this._currentPointBuffersHash ||
+      this._lastDrawPointBuffersHash !== this.getPointBuffersHash(pointCloudNodes) ||
       numPointCloudNodesLoading !== this._numNodesLoadingAfterLastRedraw
     );
-  }
-
-  // Recomputes the point-buffers hash used by needsRedraw().
-  refreshPointBuffersHash(pointCloudNodes: PointCloudNode<DataSourceType>[]): void {
-    this._currentPointBuffersHash = this.getPointBuffersHash(pointCloudNodes);
   }
 
   getLoadingStateObserver(): Observable<LoadingState> {
@@ -94,7 +86,6 @@ export class PointCloudLoadingStateHandler {
 
   updatePointBuffersHash(pointCloudNodes: PointCloudNode<DataSourceType>[]): void {
     this._lastDrawPointBuffersHash = this.getPointBuffersHash(pointCloudNodes);
-    this._currentPointBuffersHash = this._lastDrawPointBuffersHash;
   }
 
   /**

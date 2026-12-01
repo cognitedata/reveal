@@ -69,54 +69,19 @@ describe(PointCloudLoadingStateHandler.name, () => {
     sub.unsubscribe();
   });
 
-  test('needsRedraw is false initially', () => {
+  test('needsRedraw is false for the points that were last drawn', () => {
     const handler = new PointCloudLoadingStateHandler(pollLoadingStatusInterval);
-
-    expect(handler.needsRedraw([])).toBe(false);
-  });
-
-  test('does not traverse the nodes passed to needsRedraw()', () => {
-    const handler = new PointCloudLoadingStateHandler(pollLoadingStatusInterval);
+    handler.updatePointBuffersHash([createPointCloudNode([10])]);
 
     expect(handler.needsRedraw([createPointCloudNode([10])])).toBe(false);
   });
 
-  test('needsRedraw is true after refreshPointBuffersHash() sees a changed set of visible points', () => {
+  // Potree loads nodes and makes them visible on its own schedule, not only when the manager asks
+  // for an update, so the visible points have to be read when asked.
+  test('needsRedraw is true when visible points changed since the last draw', () => {
     const handler = new PointCloudLoadingStateHandler(pollLoadingStatusInterval);
-    const nodes = [createPointCloudNode([10])];
+    handler.updatePointBuffersHash([createPointCloudNode([10])]);
 
-    handler.refreshPointBuffersHash(nodes);
-
-    expect(handler.needsRedraw(nodes)).toBe(true);
-  });
-
-  test('needsRedraw is false again once the refreshed hash has been drawn through updatePointBuffersHash()', () => {
-    const handler = new PointCloudLoadingStateHandler(pollLoadingStatusInterval);
-    const nodes = [createPointCloudNode([10])];
-
-    handler.refreshPointBuffersHash(nodes);
-    handler.updatePointBuffersHash(nodes);
-
-    expect(handler.needsRedraw(nodes)).toBe(false);
-  });
-
-  test('needsRedraw is true again when the visible points change after a draw and a refresh', () => {
-    const handler = new PointCloudLoadingStateHandler(pollLoadingStatusInterval);
-    const initialNodes = [createPointCloudNode([10])];
-    handler.refreshPointBuffersHash(initialNodes);
-    handler.updatePointBuffersHash(initialNodes);
-
-    handler.refreshPointBuffersHash([createPointCloudNode([20])]);
-
-    expect(handler.needsRedraw([])).toBe(true);
-  });
-
-  test('needsRedraw is false after drawing points that loaded since the last refresh', () => {
-    const handler = new PointCloudLoadingStateHandler(pollLoadingStatusInterval);
-    handler.refreshPointBuffersHash([createPointCloudNode([10])]);
-
-    handler.updatePointBuffersHash([createPointCloudNode([20])]);
-
-    expect(handler.needsRedraw([])).toBe(false);
+    expect(handler.needsRedraw([createPointCloudNode([20])])).toBe(true);
   });
 });

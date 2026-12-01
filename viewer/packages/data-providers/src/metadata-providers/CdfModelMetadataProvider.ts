@@ -18,6 +18,7 @@ export class CdfModelMetadataProvider implements ModelMetadataProvider {
   private readonly _client: CogniteClient;
   // Share the request while revision is in flight so the pair costs one revisions3D.retrieve instead of two. The
   // entry is dropped once settled, so later calls still see the current revision data.
+  // Concurrent callers get the same object, so they must treat the revision as read-only.
   private readonly _inUseRevisions = new Map<string, Promise<Revision3D>>();
 
   constructor(client: CogniteClient) {

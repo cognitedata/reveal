@@ -339,6 +339,27 @@ describe(PointCloudMetadataRepository.name, () => {
       expect(result.signedFiles?.items).toEqual([rootBinaryItem]);
     });
 
+    test('does not start the full listing when ept.json is not found and loading falls back to the base URL', async () => {
+      vi.useFakeTimers();
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const dataProvider = createDMDataProvider({ filteredResponses: {}, fullList: [rootBinaryItem] });
+      const repo = new PointCloudMetadataRepository(
+        createMockedMetadataProvider(signedFilesBaseUrl),
+        dataProvider,
+        'ept.json',
+        8,
+        4,
+        startDelayMs
+      );
+
+      const result = await repo.loadData(dmIdentifier);
+      await vi.advanceTimersByTimeAsync(startDelayMs * 2);
+
+      expect(result.signedFilesBaseUrl).toBeUndefined();
+      expect(fullListCalls(dataProvider)).toHaveLength(0);
+      warnSpy.mockRestore();
+    });
+
     test('a failing delayed listing still only warns and leaves metadata intact', async () => {
       vi.useFakeTimers();
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});

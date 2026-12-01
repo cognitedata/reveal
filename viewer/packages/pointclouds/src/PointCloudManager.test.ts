@@ -2,17 +2,16 @@
  * Copyright 2026 Cognite AS
  */
 
-import { PerspectiveCamera, Plane, Scene } from 'three';
+import { Plane, Scene } from 'three';
 import type { WebGLRenderer } from 'three';
 import { It, Mock } from 'moq.ts';
 import { vi } from 'vitest';
 import { CdfModelIdentifier } from '@reveal/data-providers';
-import type { AddModelOptionsWithModelRevisionId, ClassicDataSourceType, DataSourceType } from '@reveal/data-providers';
+import type { AddModelOptionsWithModelRevisionId, ClassicDataSourceType } from '@reveal/data-providers';
 import type { PointCloudMaterialManager } from '@reveal/rendering';
 import { PickCacheInvalidator } from '@reveal/utilities';
 import { PointCloudManager } from './PointCloudManager';
 import { PointCloudNode } from './PointCloudNode';
-import { PointCloudLoadingStateHandler } from './PointCloudLoadingStateHandler';
 import type { PointCloudMetadata } from './PointCloudMetadata';
 import type { PointCloudMetadataRepository } from './PointCloudMetadataRepository';
 import type { PointCloudFactory } from './PointCloudFactory';
@@ -52,8 +51,6 @@ describe(PointCloudManager.name, () => {
       .setup(p => p.pointBudget)
       .returns(1_000_000)
       .setup(p => p.reset())
-      .returns(undefined)
-      .setup(p => p.updatePointClouds(It.IsAny(), It.IsAny(), It.IsAny()))
       .returns(undefined)
       .object();
 
@@ -115,39 +112,5 @@ describe(PointCloudManager.name, () => {
     manager.requestPickCacheInvalidationOnUpdatedData();
 
     expect(pickCacheInvalidator.consume()).toBe(true);
-  });
-
-  describe('point buffers hash refresh', () => {
-    // Snapshots of the node list at each refresh, since the manager passes its live array
-    let nodesAtRefresh: PointCloudNode<DataSourceType>[][];
-
-    beforeEach(() => {
-      nodesAtRefresh = [];
-      vi.spyOn(PointCloudLoadingStateHandler.prototype, 'refreshPointBuffersHash').mockImplementation(nodes => {
-        nodesAtRefresh.push([...nodes]);
-      });
-    });
-
-    test('refreshes after the point cloud update ran', () => {
-      manager.updatePointClouds(new PerspectiveCamera());
-
-      expect(nodesAtRefresh).toHaveLength(1);
-    });
-
-    test('refreshes with the added model included', async () => {
-      const node = await manager.addModel(addModelOptions, modelIdentifier);
-
-      expect(nodesAtRefresh).toEqual([[node]]);
-    });
-
-    test('refreshes with the removed model excluded', async () => {
-      vi.spyOn(PointCloudNode.prototype, 'dispose').mockImplementation(() => {});
-      const node = await manager.addModel(addModelOptions, modelIdentifier);
-      nodesAtRefresh.length = 0;
-
-      manager.removeModel(node);
-
-      expect(nodesAtRefresh).toEqual([[]]);
-    });
   });
 });

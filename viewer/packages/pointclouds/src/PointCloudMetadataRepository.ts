@@ -128,6 +128,7 @@ export class PointCloudMetadataRepository implements MetadataRepository<Promise<
     }
 
     const rootHierarchyPath = `ept-hierarchy/${ROOT_NODE_KEY}.json`;
+    const signedFilesItems: SignedFileItem[] = [];
     const eptItemsPromise = this._modelDataProvider.getFileUrlsForModel(signedFilesBaseUrl, modelIdentifier, fileName);
     const rootHierarchyItemsPromise = this._modelDataProvider.getFileUrlsForModel(
       signedFilesBaseUrl,
@@ -135,7 +136,13 @@ export class PointCloudMetadataRepository implements MetadataRepository<Promise<
       rootHierarchyPath
     );
 
-    const signedFilesItems: SignedFileItem[] = [];
+    const [eptItems, rootHierarchyItems] = await Promise.all([eptItemsPromise, rootHierarchyItemsPromise]);
+    const eptItem = eptItems.find(item => item.fileName === fileName || item.fileName.endsWith('/' + fileName));
+    if (eptItem === undefined) {
+      throw new Error(`File "${fileName}" not found in signed files response`);
+    }
+    // Only list the model's files once its signed files are known to work: when ept.json is missing the
+    // caller falls back to the base URL and the listing would be a wasted request holding a limiter slot.
     const getFileUrlsForModel = this._modelDataProvider.getFileUrlsForModel.bind(this._modelDataProvider);
     void this.afterListingStartDelay()
       .then(() => this._signedFileListingLimiter.run(() => getFileUrlsForModel(signedFilesBaseUrl, modelIdentifier)))
@@ -149,11 +156,6 @@ export class PointCloudMetadataRepository implements MetadataRepository<Promise<
         );
       });
 
-    const [eptItems, rootHierarchyItems] = await Promise.all([eptItemsPromise, rootHierarchyItemsPromise]);
-    const eptItem = eptItems.find(item => item.fileName === fileName || item.fileName.endsWith('/' + fileName));
-    if (eptItem === undefined) {
-      throw new Error(`File "${fileName}" not found in signed files response`);
-    }
     const rootHierarchyItem = rootHierarchyItems.find(
       item => item.fileName === rootHierarchyPath || item.fileName.endsWith('/' + rootHierarchyPath)
     );
