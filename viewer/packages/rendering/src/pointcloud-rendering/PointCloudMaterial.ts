@@ -36,6 +36,11 @@ export interface IPointCloudMaterialParameters {
   minSize: number;
   maxSize: number;
   objectsMaps: PointCloudObjectIdMaps;
+  /**
+   * Gradient texture to use instead of generating one. The caller keeps ownership: the material
+   * will not dispose it, so it can be shared between materials.
+   */
+  gradientTexture: Texture;
 }
 
 export interface IPointCloudMaterialUniforms {
@@ -100,7 +105,8 @@ export class PointCloudMaterial extends RawShaderMaterial {
   visibleNodeTextureOffsets: Map<string, number> = new Map<string, number>();
 
   private readonly _gradient = SpectralGradient;
-  private gradientTexture: Texture | undefined = generateGradientTexture(this._gradient);
+  private gradientTexture: Texture | undefined;
+  private readonly _ownsGradientTexture: boolean;
 
   private _objectAppearanceTexture = new PointCloudObjectAppearanceTexture(
     OBJECT_STYLING_TEXTURE_WIDTH,
@@ -114,7 +120,7 @@ export class PointCloudMaterial extends RawShaderMaterial {
   uniforms: IPointCloudMaterialUniforms & Record<string, IUniform<any>> = {
     classificationLUT: makeUniform('t', this.classificationTexture || new Texture()),
     fov: makeUniform('f', 1.0),
-    gradient: makeUniform('t', this.gradientTexture || new Texture()),
+    gradient: makeUniform('t', new Texture()),
     heightMax: makeUniform('f', 1.0),
     heightMin: makeUniform('f', 0.0),
     intensityBrightness: makeUniform('f', 0),
@@ -362,6 +368,10 @@ export class PointCloudMaterial extends RawShaderMaterial {
     this.minSize = getValid(parameters.minSize, DEFAULT_MIN_POINT_SIZE);
     this.maxSize = getValid(parameters.maxSize, DEFAULT_MAX_POINT_SIZE);
 
+    this._ownsGradientTexture = parameters.gradientTexture === undefined;
+    this.gradientTexture = parameters.gradientTexture ?? generateGradientTexture(this._gradient);
+    this.setUniform('gradient', this.gradientTexture);
+
     this.classification = DEFAULT_CLASSIFICATION;
 
     this.vertexColors = true;
@@ -376,10 +386,10 @@ export class PointCloudMaterial extends RawShaderMaterial {
   dispose(): void {
     super.dispose();
 
-    if (this.gradientTexture) {
-      this.gradientTexture.dispose();
-      this.gradientTexture = undefined;
+    if (this._ownsGradientTexture) {
+      this.gradientTexture?.dispose();
     }
+    this.gradientTexture = undefined;
 
     if (this.visibleNodesTexture) {
       this.visibleNodesTexture.dispose();

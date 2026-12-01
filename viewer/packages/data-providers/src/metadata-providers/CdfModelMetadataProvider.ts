@@ -8,7 +8,7 @@ import type { ModelMetadataProvider } from '../ModelMetadataProvider';
 
 import { applyDefaultModelTransformation } from '../utilities/applyDefaultModelTransformation';
 
-import type { CogniteClient, ItemsResponse } from '@cognite/sdk';
+import type { CogniteClient, ItemsResponse, Revision3D } from '@cognite/sdk';
 import type { ModelIdentifier } from '../ModelIdentifier';
 import { CdfModelIdentifier } from '../model-identifiers/CdfModelIdentifier';
 
@@ -16,6 +16,9 @@ import { CdfModelIdentifier } from '../model-identifiers/CdfModelIdentifier';
 // using URLs directly. Also add support for listing outputs in the SDK.
 export class CdfModelMetadataProvider implements ModelMetadataProvider {
   private readonly _client: CogniteClient;
+  // Share the request while revision is in flight so the pair costs one revisions3D.retrieve instead of two. The
+  // entry is dropped once settled, so later calls still see the current revision data.
+  private readonly _inUseRevisions = new Map<string, Promise<Revision3D>>();
 
   constructor(client: CogniteClient) {
     this._client = client;
@@ -27,7 +30,7 @@ export class CdfModelMetadataProvider implements ModelMetadataProvider {
     }
 
     const { modelId, revisionId } = modelIdentifier;
-    const model = await this._client.revisions3D.retrieve(modelId, revisionId);
+    const model = await this.retrieveRevision(modelId, revisionId);
 
     const modelMatrix = new Matrix4();
 
@@ -57,7 +60,7 @@ export class CdfModelMetadataProvider implements ModelMetadataProvider {
     }
 
     const { modelId, revisionId } = modelIdentifier;
-    const model = await this._client.revisions3D.retrieve(modelId, revisionId);
+    const model = await this.retrieveRevision(modelId, revisionId);
     if (model.camera && model.camera.position && model.camera.target) {
       const { position, target } = model.camera;
       return {
@@ -107,5 +110,18 @@ export class CdfModelMetadataProvider implements ModelMetadataProvider {
 
   private getRequestPathForSignedFiles(): string {
     return `/api/v1/projects/${this._client.project}/3d/output/files`;
+  }
+
+  private retrieveRevision(modelId: number, revisionId: number): Promise<Revision3D> {
+    const key = `${modelId}/${revisionId}`;
+    const inUseRevision = this._inUseRevisions.get(key);
+    if (inUseRevision !== undefined) {
+      return inUseRevision;
+    }
+    const revision = this._client.revisions3D.retrieve(modelId, revisionId).finally(() => {
+      this._inUseRevisions.delete(key);
+    });
+    this._inUseRevisions.set(key, revision);
+    return revision;
   }
 }
