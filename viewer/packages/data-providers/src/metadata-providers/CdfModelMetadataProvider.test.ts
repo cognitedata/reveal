@@ -2,11 +2,13 @@
  * Copyright 2021 Cognite AS
  */
 
-import type { CogniteClient, Revision3D, Revisions3DAPI } from '@cognite/sdk';
+import type { CogniteClient, Revision3D } from '@cognite/sdk';
 import { CdfModelIdentifier } from '../model-identifiers/CdfModelIdentifier';
 import { CdfModelMetadataProvider } from './CdfModelMetadataProvider';
 import { File3dFormat } from '../types';
-import { Mock } from 'moq.ts';
+import type { IMock } from 'moq.ts';
+import { It, Mock, PlayTimes, Times } from 'moq.ts';
+import { Vector3 } from 'three';
 
 describe(CdfModelMetadataProvider.name, () => {
   const baseUrl = 'https://api.cognitedata.com';
@@ -14,29 +16,19 @@ describe(CdfModelMetadataProvider.name, () => {
 
   let modelIdentifier: CdfModelIdentifier;
   let provider: CdfModelMetadataProvider;
-  const mockRetrieve = vi.fn<Revisions3DAPI['retrieve']>();
-
-  const revision: Revision3D = {
-    id: 42,
-    fileId: 1,
-    published: true,
-    status: 'Done',
-    assetMappingCount: 0,
-    createdTime: new Date(0),
-    camera: { position: [1, 2, 3], target: [4, 5, 6] }
-  };
+  let revisionsMock: IMock<CogniteClient['revisions3D']>;
 
   beforeEach(async () => {
     modelIdentifier = new CdfModelIdentifier(1337, 42);
-    mockRetrieve.mockReset();
+    revisionsMock = new Mock<CogniteClient['revisions3D']>();
 
     const mockedClient = new Mock<CogniteClient>()
       .setup(c => c.getBaseUrl())
       .returns(baseUrl)
       .setup(c => c.project)
       .returns(project)
-      .setup(c => c.revisions3D.retrieve)
-      .returns(mockRetrieve)
+      .setup(c => c.revisions3D)
+      .returns(revisionsMock.object())
       .object();
 
     provider = new CdfModelMetadataProvider(mockedClient);
@@ -59,46 +51,70 @@ describe(CdfModelMetadataProvider.name, () => {
     expect(uri).toEqual(expectedUrl);
   });
 
-  test('getModelMatrix and getModelCamera called together share one revisions3D.retrieve request', async () => {
-    mockRetrieve.mockResolvedValue(revision);
+  describe('revision requests', () => {
+    const revision: Revision3D = {
+      id: 42,
+      fileId: 1,
+      published: false,
+      status: 'Done',
+      createdTime: new Date(0),
+      assetMappingCount: 0,
+      camera: { position: [1, 2, 3], target: [4, 5, 6] }
+    };
 
-    const [, camera] = await Promise.all([
-      provider.getModelMatrix(modelIdentifier, File3dFormat.EptPointCloud),
-      provider.getModelCamera(modelIdentifier)
-    ]);
+    function expectRevisionRequests(times: Times): void {
+      revisionsMock.verify(revisions => revisions.retrieve(It.IsAny(), It.IsAny()), times);
+    }
 
-    expect(mockRetrieve).toHaveBeenCalledExactlyOnceWith(1337, 42);
-    expect(camera?.position.toArray()).toEqual([1, 2, 3]);
-    expect(camera?.target.toArray()).toEqual([4, 5, 6]);
-  });
+    beforeEach(() => {
+      revisionsMock.setup(revisions => revisions.retrieve(It.IsAny(), It.IsAny())).returnsAsync(revision);
+    });
 
-  test('different revisions are retrieved separately', async () => {
-    mockRetrieve.mockResolvedValue(revision);
+    test('getModelMatrix and getModelCamera requested together fetch the revision once', async () => {
+      const [, camera] = await Promise.all([
+        provider.getModelMatrix(modelIdentifier, File3dFormat.GltfCadModel),
+        provider.getModelCamera(modelIdentifier)
+      ]);
 
-    await Promise.all([
-      provider.getModelCamera(modelIdentifier),
-      provider.getModelCamera(new CdfModelIdentifier(1337, 43))
-    ]);
+      revisionsMock.verify(
+        revisions => revisions.retrieve(modelIdentifier.modelId, modelIdentifier.revisionId),
+        Times.Once()
+      );
+      expectRevisionRequests(Times.Once());
+      expect(camera).toEqual({ position: new Vector3(1, 2, 3), target: new Vector3(4, 5, 6) });
+    });
 
-    expect(mockRetrieve).toHaveBeenCalledTimes(2);
-  });
+    test('fetches the revision again once the previous request has finished', async () => {
+      await provider.getModelCamera(modelIdentifier);
+      await provider.getModelCamera(modelIdentifier);
 
-  test('a call after the previous one settled retrieves again, so changed revision data is not stale', async () => {
-    mockRetrieve.mockResolvedValue(revision);
+      expectRevisionRequests(Times.Exactly(2));
+    });
 
-    await provider.getModelCamera(modelIdentifier);
-    await provider.getModelCamera(modelIdentifier);
+    test('does not share the request between different revisions', async () => {
+      const otherModelIdentifier = new CdfModelIdentifier(modelIdentifier.modelId, modelIdentifier.revisionId + 1);
 
-    expect(mockRetrieve).toHaveBeenCalledTimes(2);
-  });
+      await Promise.all([provider.getModelCamera(modelIdentifier), provider.getModelCamera(otherModelIdentifier)]);
 
-  test('a failed retrieve is not reused by later calls', async () => {
-    mockRetrieve.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(revision);
+      expectRevisionRequests(Times.Exactly(2));
+    });
 
-    await expect(provider.getModelCamera(modelIdentifier)).rejects.toThrow('boom');
-    const camera = await provider.getModelCamera(modelIdentifier);
+    test('fails all the callers of a failed request and fetches again afterwards', async () => {
+      revisionsMock
+        .setup(revisions => revisions.retrieve(It.IsAny(), It.IsAny()))
+        .play(PlayTimes.Once())
+        .throwsAsync(new Error('Request failed'));
 
-    expect(camera?.position.toArray()).toEqual([1, 2, 3]);
-    expect(mockRetrieve).toHaveBeenCalledTimes(2);
+      const results = await Promise.allSettled([
+        provider.getModelMatrix(modelIdentifier, File3dFormat.GltfCadModel),
+        provider.getModelCamera(modelIdentifier)
+      ]);
+
+      expect(results.map(result => result.status)).toEqual(['rejected', 'rejected']);
+      expectRevisionRequests(Times.Once());
+
+      await expect(provider.getModelCamera(modelIdentifier)).resolves.toBeDefined();
+      expectRevisionRequests(Times.Exactly(2));
+    });
   });
 });

@@ -16,10 +16,7 @@ import { CdfModelIdentifier } from '../model-identifiers/CdfModelIdentifier';
 // using URLs directly. Also add support for listing outputs in the SDK.
 export class CdfModelMetadataProvider implements ModelMetadataProvider {
   private readonly _client: CogniteClient;
-  // Share the request while revision is in flight so the pair costs one revisions3D.retrieve instead of two. The
-  // entry is dropped once settled, so later calls still see the current revision data.
-  // Concurrent callers get the same object, so they must treat the revision as read-only.
-  private readonly _inUseRevisions = new Map<string, Promise<Revision3D>>();
+  private readonly _pendingRevisionRequests = new Map<string, Promise<Revision3D>>();
 
   constructor(client: CogniteClient) {
     this._client = client;
@@ -105,24 +102,30 @@ export class CdfModelMetadataProvider implements ModelMetadataProvider {
     return `${this._client.getBaseUrl()}${path}`;
   }
 
+  /**
+   * Retrieves a revision, sharing the request between concurrent callers.
+   * @param modelId Id of the model.
+   * @param revisionId Id of the revision.
+   * @returns The revision.
+   */
+  private retrieveRevision(modelId: number, revisionId: number): Promise<Revision3D> {
+    const key = `${modelId}/${revisionId}`;
+    const pendingRequest = this._pendingRevisionRequests.get(key);
+    if (pendingRequest !== undefined) {
+      return pendingRequest;
+    }
+    const request = this._client.revisions3D.retrieve(modelId, revisionId).finally(() => {
+      this._pendingRevisionRequests.delete(key);
+    });
+    this._pendingRevisionRequests.set(key, request);
+    return request;
+  }
+
   private getRequestPath(directoryId: number): string {
     return `/api/v1/projects/${this._client.project}/3d/files/${directoryId}`;
   }
 
   private getRequestPathForSignedFiles(): string {
     return `/api/v1/projects/${this._client.project}/3d/output/files`;
-  }
-
-  private retrieveRevision(modelId: number, revisionId: number): Promise<Revision3D> {
-    const key = `${modelId}/${revisionId}`;
-    const inUseRevision = this._inUseRevisions.get(key);
-    if (inUseRevision !== undefined) {
-      return inUseRevision;
-    }
-    const revision = this._client.revisions3D.retrieve(modelId, revisionId).finally(() => {
-      this._inUseRevisions.delete(key);
-    });
-    this._inUseRevisions.set(key, revision);
-    return revision;
   }
 }
