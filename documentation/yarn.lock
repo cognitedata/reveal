@@ -14604,7 +14604,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"websocket-driver@npm:>=0.5.1":
+"websocket-driver@npm:^0.8.3":
   version: 0.8.3
   resolution: "websocket-driver@npm:0.8.3"
   dependencies:
@@ -14612,24 +14612,6 @@ __metadata:
     safe-buffer: ">=5.1.0"
     websocket-extensions: ">=0.2.0"
   checksum: 47f8fb9de18a9554e3c2fa38817f0b88006f5de4a98b4906e701490fc167ba2cb3cf4f6b2df0f4475c7a892ecdc3c25c46d7d2341c2eca05b6708d957eed7c83
-  languageName: node
-  linkType: hard
-
-"websocket-driver@npm:^0.7.4":
-  version: 0.7.5
-  resolution: "websocket-driver@npm:0.7.5"
-  dependencies:
-    http-parser-js: ">=0.5.1"
-    safe-buffer: ">=5.1.0"
-    websocket-extensions: ">=0.1.1"
-  checksum: 2ad622f4627bde71ce0f25a9466ced1cfc4e789603530a67944824cbafffd518224c4cc131da0f0aafe46c1b36f968326e0199845dfa56f7d15e5774aa53119d
-  languageName: node
-  linkType: hard
-
-"websocket-extensions@npm:>=0.1.1":
-  version: 0.1.4
-  resolution: "websocket-extensions@npm:0.1.4"
-  checksum: 5976835e68a86afcd64c7a9762ed85f2f27d48c488c707e67ba85e717b90fa066b98ab33c744d64255c9622d349eedecf728e65a5f921da71b58d0e9591b9038
   languageName: node
   linkType: hard
 
