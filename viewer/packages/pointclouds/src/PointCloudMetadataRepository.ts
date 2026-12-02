@@ -5,7 +5,7 @@
 import type { PointCloudMetadata } from './PointCloudMetadata';
 import type { MetadataRepository } from '@reveal/model-base';
 
-import { transformCameraConfiguration } from '@reveal/utilities';
+import { ConcurrencyLimiter, transformCameraConfiguration } from '@reveal/utilities';
 
 import type {
   ModelDataProvider,
@@ -19,22 +19,45 @@ import { File3dFormat, DMModelIdentifier } from '@reveal/data-providers';
 import type { EptJson } from './potree-three-loader/loading/EptJson';
 
 const ROOT_NODE_KEY = '0-0-0-0';
+
+// Caps how many models' metadata (outputs/uri/matrix/camera/ept.json/signed-files) can be loading at the same time.
+const DEFAULT_MAX_CONCURRENT_METADATA_LOADS = 16;
+
+// Caps how many DM models can list their full signed-files set at the same time.
+const DEFAULT_MAX_CONCURRENT_SIGNED_FILE_LISTINGS = 4;
+
+// How long after a model's metadata has loaded its full signed-files listing is allowed to start.
+const DEFAULT_SIGNED_FILE_LISTING_START_DELAY_MS = 2000;
+
 export class PointCloudMetadataRepository implements MetadataRepository<Promise<PointCloudMetadata>> {
   private readonly _modelMetadataProvider: ModelMetadataProvider;
   private readonly _modelDataProvider: ModelDataProvider;
   private readonly _blobFileName: string;
+  private readonly _loadLimiter: ConcurrencyLimiter;
+  private readonly _signedFileListingLimiter: ConcurrencyLimiter;
+  private readonly _signedFileListingStartDelay: number;
 
   constructor(
     modelMetadataProvider: ModelMetadataProvider,
     modelDataProvider: ModelDataProvider,
-    blobFileName: string = 'ept.json'
+    blobFileName: string = 'ept.json',
+    maxConcurrentLoads: number = DEFAULT_MAX_CONCURRENT_METADATA_LOADS,
+    maxConcurrentSignedFileListings: number = DEFAULT_MAX_CONCURRENT_SIGNED_FILE_LISTINGS,
+    signedFileListingStartDelayMs: number = DEFAULT_SIGNED_FILE_LISTING_START_DELAY_MS
   ) {
     this._modelMetadataProvider = modelMetadataProvider;
     this._modelDataProvider = modelDataProvider;
     this._blobFileName = blobFileName;
+    this._loadLimiter = new ConcurrencyLimiter(maxConcurrentLoads);
+    this._signedFileListingLimiter = new ConcurrencyLimiter(maxConcurrentSignedFileListings);
+    this._signedFileListingStartDelay = signedFileListingStartDelayMs;
   }
 
   async loadData(modelIdentifier: ModelIdentifier): Promise<PointCloudMetadata> {
+    return this._loadLimiter.run(() => this.loadDataInternal(modelIdentifier));
+  }
+
+  private async loadDataInternal(modelIdentifier: ModelIdentifier): Promise<PointCloudMetadata> {
     const output = await this.getSupportedOutput(modelIdentifier);
     const baseUrlPromise = this._modelMetadataProvider.getModelUri(modelIdentifier, output);
 
@@ -60,6 +83,13 @@ export class PointCloudMetadataRepository implements MetadataRepository<Promise<
       scene,
       signedFiles: jsonData.signedFiles
     };
+  }
+
+  private afterListingStartDelay(): Promise<void> {
+    if (this._signedFileListingStartDelay <= 0) {
+      return Promise.resolve();
+    }
+    return new Promise(resolve => setTimeout(resolve, this._signedFileListingStartDelay));
   }
 
   private async getJsonDataWithSignedFilesBaseUrl(
@@ -98,6 +128,7 @@ export class PointCloudMetadataRepository implements MetadataRepository<Promise<
     }
 
     const rootHierarchyPath = `ept-hierarchy/${ROOT_NODE_KEY}.json`;
+    const signedFilesItems: SignedFileItem[] = [];
     const eptItemsPromise = this._modelDataProvider.getFileUrlsForModel(signedFilesBaseUrl, modelIdentifier, fileName);
     const rootHierarchyItemsPromise = this._modelDataProvider.getFileUrlsForModel(
       signedFilesBaseUrl,
@@ -105,9 +136,16 @@ export class PointCloudMetadataRepository implements MetadataRepository<Promise<
       rootHierarchyPath
     );
 
-    const signedFilesItems: SignedFileItem[] = [];
-    void this._modelDataProvider
-      .getFileUrlsForModel(signedFilesBaseUrl, modelIdentifier)
+    const [eptItems, rootHierarchyItems] = await Promise.all([eptItemsPromise, rootHierarchyItemsPromise]);
+    const eptItem = eptItems.find(item => item.fileName === fileName || item.fileName.endsWith('/' + fileName));
+    if (eptItem === undefined) {
+      throw new Error(`File "${fileName}" not found in signed files response`);
+    }
+    // Only list the model's files once its signed files are known to work: when ept.json is missing the
+    // caller falls back to the base URL and the listing would be a wasted request holding a limiter slot.
+    const getFileUrlsForModel = this._modelDataProvider.getFileUrlsForModel.bind(this._modelDataProvider);
+    void this.afterListingStartDelay()
+      .then(() => this._signedFileListingLimiter.run(() => getFileUrlsForModel(signedFilesBaseUrl, modelIdentifier)))
       .then(items => {
         signedFilesItems.push(...items);
       })
@@ -118,11 +156,6 @@ export class PointCloudMetadataRepository implements MetadataRepository<Promise<
         );
       });
 
-    const [eptItems, rootHierarchyItems] = await Promise.all([eptItemsPromise, rootHierarchyItemsPromise]);
-    const eptItem = eptItems.find(item => item.fileName === fileName || item.fileName.endsWith('/' + fileName));
-    if (eptItem === undefined) {
-      throw new Error(`File "${fileName}" not found in signed files response`);
-    }
     const rootHierarchyItem = rootHierarchyItems.find(
       item => item.fileName === rootHierarchyPath || item.fileName.endsWith('/' + rootHierarchyPath)
     );
