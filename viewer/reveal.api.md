@@ -491,6 +491,8 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     get360AnnotationIntersectionFromPixel(offsetX: number, offsetY: number): Promise<null | Image360AnnotationIntersection<DataSourceT>>;
     get360ImageCollections(): Image360Collection<DataSourceT>[];
     getActive360ImageInfo(): Image360WithCollection<DataSourceT> | undefined;
+    get image360DragRotationDirection(): Image360DragRotationDirection;
+    set image360DragRotationDirection(direction: Image360DragRotationDirection);
     // @beta
     getAnyIntersectionFromPixel(pixelCoords: Vector2, options?: {
         stopOnHitting360Icon?: boolean;
@@ -1452,6 +1454,9 @@ export interface Image360Revision<T extends DataSourceType = ClassicDataSourceTy
     getAnnotations(): Promise<Image360Annotation<T>[]>;
     getPreviewThumbnailUrl(): Promise<string | undefined>;
 }
+
+// @public
+export type Image360DragRotationDirection = 'normal' | 'inverted';
 
 // @public
 export type Image360RevisionId<T extends DataSourceType> = T extends DMDataSourceType ? DMInstanceRef : string;

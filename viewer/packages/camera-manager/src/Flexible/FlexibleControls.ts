@@ -37,6 +37,7 @@ export class FlexibleControls {
   private _isEnabled: boolean = true;
   private _isInitialized: boolean = false;
   private _isStationary = false; // If true the options.controlsType should not be used. Camera cannot change position and zooms by fov
+  private _isStationaryRotationInverted = false;
   public temporarilyDisableKeyboard: boolean = false;
 
   private readonly _options: FlexibleControlsOptions;
@@ -189,6 +190,11 @@ export class FlexibleControls {
       this.setFov(this.options.defaultFov);
     }
     this._isStationary = value;
+  }
+
+  /** @internal */
+  public setStationaryRotationInverted(inverted: boolean): void {
+    this._isStationaryRotationInverted = inverted;
   }
 
   public get fov(): number {
@@ -609,6 +615,10 @@ export class FlexibleControls {
     }
     let deltaAzimuthAngle = this._options.mouseRotationSpeedAzimuth * delta.x;
     let deltaPolarAngle = this._options.mouseRotationSpeedPolar * delta.y;
+    if (this.isStationary && this._isStationaryRotationInverted) {
+      deltaAzimuthAngle *= -1;
+      deltaPolarAngle *= -1;
+    }
     // It is more natural that the first person rotate slower then the other modes
     if (this.isStationary || this.controlsType == FlexibleControlsType.FirstPerson) {
       deltaAzimuthAngle *= 0.5;
