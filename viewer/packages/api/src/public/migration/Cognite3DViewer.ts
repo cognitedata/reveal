@@ -44,6 +44,7 @@ import { CognitePointCloudModel, PointCloudPickingHandler } from '@reveal/pointc
 import type {
   AddImage360Options,
   Cognite3DViewerOptions,
+  Image360DragRotationDirection,
   Intersection,
   CadModelBudget,
   CadIntersection,
@@ -983,6 +984,20 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
    */
   getActive360ImageInfo(): Image360WithCollection<DataSourceT> | undefined {
     return this._image360ApiHelper?.getCurrentlyEnteredImageInfo();
+  }
+
+  /**
+   * Drag rotation direction while inside a 360 image.
+   * Defaults to 'normal'. This setting does not affect camera controls outside 360 images.
+   */
+  get image360DragRotationDirection(): Image360DragRotationDirection {
+    return this._image360ApiHelper?.image360DragRotationDirection ?? 'normal';
+  }
+
+  set image360DragRotationDirection(direction: Image360DragRotationDirection) {
+    if (this._image360ApiHelper) {
+      this._image360ApiHelper.image360DragRotationDirection = direction;
+    }
   }
 
   /**

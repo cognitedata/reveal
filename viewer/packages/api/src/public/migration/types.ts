@@ -33,6 +33,11 @@ import type { ClassicDataSourceType, DataSourceType, DMDataSourceType } from '@r
 export type OnLoadingCallback = (itemsLoaded: number, itemsRequested: number, itemsCulled: number) => void;
 
 /**
+ * Drag rotation direction while inside a 360 image.
+ */
+export type Image360DragRotationDirection = 'normal' | 'inverted';
+
+/**
  * Some parameters of WebGLRenderer initialized with {@link Cognite3DViewer}.
  */
 export type RenderParameters = {

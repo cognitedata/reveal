@@ -58,6 +58,7 @@ import { FlexibleCameraManager, isDefaultCameraManager, StationaryCameraManager 
 import { MetricsLogger } from '@reveal/metrics';
 import { debounce } from 'lodash-es';
 import type { Image360WithCollection } from '../public/types';
+import type { Image360DragRotationDirection } from '../public/migration/types';
 import { moveCameraPositionAndTargetTo } from '@reveal/camera-manager/src/Flexible/moveCamera';
 
 export class Image360ApiHelper<DataSourceT extends DataSourceType> {
@@ -90,6 +91,7 @@ export class Image360ApiHelper<DataSourceT extends DataSourceType> {
   );
 
   private readonly _activeCameraManager: ProxyCameraManager;
+  private _image360DragRotationDirection: Image360DragRotationDirection = 'normal';
   private readonly _stationaryCameraManager: StationaryCameraManager | undefined;
   private readonly _onBeforeSceneRenderedEvent: EventTrigger<BeforeSceneRenderedDelegate>;
   private _cachedCameraManager: CameraManager | undefined;
@@ -146,6 +148,15 @@ export class Image360ApiHelper<DataSourceT extends DataSourceType> {
   private readonly _lastHoverCheckCameraQuaternion = new Quaternion();
   private readonly _lastHoverCheckProjectionMatrix = new Matrix4();
   private _hoverCheckCameraStateInitialized = false;
+
+  get image360DragRotationDirection(): Image360DragRotationDirection {
+    return this._image360DragRotationDirection;
+  }
+
+  set image360DragRotationDirection(direction: Image360DragRotationDirection) {
+    this._image360DragRotationDirection = direction;
+    this.applyImage360DragRotationDirection();
+  }
 
   private readonly updateHoverStateOnRenderHandler = () => {
     const lastOffset = this._interactionState.lastMousePosition;
@@ -602,12 +613,21 @@ export class Image360ApiHelper<DataSourceT extends DataSourceType> {
     const flexibleCameraManager = FlexibleCameraManager.as(this._activeCameraManager.innerCameraManager);
     if (flexibleCameraManager) {
       flexibleCameraManager.controls.isStationary = true;
+      flexibleCameraManager.controls.setStationaryRotationInverted(this._image360DragRotationDirection === 'inverted');
     } else if (this._stationaryCameraManager) {
+      this._stationaryCameraManager.setDragRotationInverted(this._image360DragRotationDirection === 'inverted');
       if (this._activeCameraManager.innerCameraManager !== this._stationaryCameraManager) {
         this._cachedCameraManager = this._activeCameraManager.innerCameraManager;
         this._activeCameraManager.setActiveCameraManager(this._stationaryCameraManager);
       }
     }
+  }
+
+  private applyImage360DragRotationDirection(): void {
+    const inverted = this._image360DragRotationDirection === 'inverted';
+    const flexibleCameraManager = FlexibleCameraManager.as(this._activeCameraManager.innerCameraManager);
+    flexibleCameraManager?.controls.setStationaryRotationInverted(inverted);
+    this._stationaryCameraManager?.setDragRotationInverted(inverted);
   }
 
   public exit360Image(): boolean {

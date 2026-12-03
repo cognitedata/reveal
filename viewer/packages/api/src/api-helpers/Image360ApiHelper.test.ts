@@ -213,6 +213,19 @@ describe(Image360ApiHelper.name, () => {
     vi.useFakeTimers();
   });
 
+  test('configures 360 drag rotation direction on the active camera manager', () => {
+    const { helper: flexibleHelper, innerCameraManager } = createTestHelper(domElement, sdk, 'flexible');
+    const flexibleCameraManager = FlexibleCameraManager.as(innerCameraManager)!;
+    const setDirectionSpy = vi.spyOn(flexibleCameraManager.controls, 'setStationaryRotationInverted');
+
+    flexibleHelper.image360DragRotationDirection = 'inverted';
+
+    expect(flexibleHelper.image360DragRotationDirection).toBe('inverted');
+    expect(setDirectionSpy).toHaveBeenLastCalledWith(true);
+
+    flexibleHelper.dispose();
+  });
+
   afterEach(async () => {
     helper.dispose();
     await vi.runOnlyPendingTimersAsync();
