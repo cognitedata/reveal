@@ -28,12 +28,12 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "stats.js": "0.17.0",
-    "styled-components": "6.6.0"
+    "styled-components": "6.7.0"
   },
   "devDependencies": {
     "@types/dat.gui": "^0.7.5",
     "@types/lodash": "^4.14.190",
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@types/stats.js": "^0.17.0",
     "@types/three": "^0.186.0",
@@ -63,5 +63,5 @@
       "last 1 safari version"
     ]
   },
-  "packageManager": "yarn@4.18.1"
+  "packageManager": "yarn@4.19.0"
 }
