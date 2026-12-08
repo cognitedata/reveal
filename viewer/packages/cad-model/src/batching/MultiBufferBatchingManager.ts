@@ -73,7 +73,7 @@ type CompactProxy = {
 };
 
 /**
- * Hooks to the owner of the batching manager, used when compact proxies are enabled.
+ * Hooks to the owner of the batching manager, used by the compact proxies.
  */
 export type CompactProxyHooks = {
   /**
@@ -99,7 +99,7 @@ export type MultiBufferBatchingManagerOptions = {
   numberOfInstanceBatches?: number;
   /** Size each buffer of a type must reach before the type gets another buffer. Default 256 KiB. */
   additionalBufferThresholdBytes?: number;
-  /** Hooks used when compact proxies are enabled. */
+  /** Hooks used by the compact proxies. */
   compactProxyHooks?: CompactProxyHooks;
 };
 
@@ -129,7 +129,6 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
   // Visible nodes version all compact proxies were last rebuilt with; undefined forces a full rebuild
   private _compactProxiesVisibleNodesVersion: number | undefined;
   private readonly _layerMaskScratch = new Object3D();
-  private _compactProxiesEnabled = false;
   private readonly initialBufferSize: number;
   private readonly numberOfInstanceBatches: number;
   private readonly additionalBufferThresholdBytes: number;
@@ -199,10 +198,6 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
 
       mesh.visible = mesh.count > 0;
 
-      if (!this._compactProxiesEnabled) {
-        setModelRenderLayers(batchBuffer.mesh, this._styledTreeIndexSets);
-        return;
-      }
       // Removing instances can only remove render layers, so nothing visible is skipped while the
       // rebuild is pending. A proxy keeps drawing removed visible instances until the deferred
       // rebuild, which requests a redraw when done.
@@ -212,19 +207,6 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
     this._sectorBatches.delete(sectorId);
 
     sectorBatch.instanceBatches.forEach((_, instanceId) => this.disposeInstanceBatchIfEmpty(instanceId));
-  }
-
-  /**
-   * Enables or disables rendering only the visible instances of a batch through a compact proxy.
-   * Disabled by default, in which case batches are rendered as in the original implementation.
-   */
-  public setCompactProxiesEnabled(enabled: boolean): void {
-    if (this._compactProxiesEnabled === enabled) {
-      return;
-    }
-    this._compactProxiesEnabled = enabled;
-    this._compactProxiesVisibleNodesVersion = undefined;
-    this.updateCompactProxies();
   }
 
   /**
@@ -238,27 +220,17 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
   public updateCompactProxies(options?: { batchLayersAreCurrent?: boolean }): void {
     const batchLayersAreCurrent = options?.batchLayersAreCurrent ?? false;
     const visibleNodesVersion = this.compactProxyHooks.getVisibleNodesVersion?.();
-    if (
-      this._compactProxiesEnabled &&
-      visibleNodesVersion !== undefined &&
-      visibleNodesVersion === this._compactProxiesVisibleNodesVersion
-    ) {
+    if (visibleNodesVersion !== undefined && visibleNodesVersion === this._compactProxiesVisibleNodesVersion) {
       this.updateCompactProxiesKeepingVisibility(batchLayersAreCurrent);
       return;
     }
 
     this._visibleLookupNeedsUpdate = true;
     this.cancelCompactProxyFlush();
-    this._compactProxiesVisibleNodesVersion = undefined;
-    if (!this._compactProxiesEnabled && !this.hasCompactProxies()) {
-      return;
-    }
     for (const { buffers } of this._instanceBatches.values()) {
       buffers.forEach(batchBuffer => this.updateCompactProxy(batchBuffer, batchLayersAreCurrent));
     }
-    if (this._compactProxiesEnabled) {
-      this._compactProxiesVisibleNodesVersion = visibleNodesVersion;
-    }
+    this._compactProxiesVisibleNodesVersion = visibleNodesVersion;
   }
 
   // The visible nodes are unchanged since every proxy was last built, so a proxy that is not
@@ -287,15 +259,6 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
     }
     // Every pending rebuild has just been done
     this.cancelCompactProxyFlush();
-  }
-
-  private hasCompactProxies(): boolean {
-    for (const { buffers } of this._instanceBatches.values()) {
-      if (buffers.some(batchBuffer => batchBuffer.compactProxy !== undefined)) {
-        return true;
-      }
-    }
-    return false;
   }
 
   public dispose(): void {
@@ -392,8 +355,7 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
     if (
       batchBuffer.compactProxy !== undefined &&
       !changeTouchesVisibleInstances &&
-      !this._dirtyCompactProxyBuffers.has(batchBuffer) &&
-      this._compactProxiesEnabled
+      !this._dirtyCompactProxyBuffers.has(batchBuffer)
     ) {
       batchBuffer.mesh.layers.disableAll();
       return;
@@ -412,7 +374,7 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
     // From here on the batch mesh holds the layers it should be drawn in if it gets no proxy
     const layerMask = mesh.layers.mask;
 
-    if (!this._compactProxiesEnabled || layerMask === 0 || mesh.count === 0) {
+    if (layerMask === 0 || mesh.count === 0) {
       this.disposeCompactProxy(batchBuffer);
       return;
     }
@@ -542,12 +504,12 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
     const firstWholeInstanceIndex = byteOffset / instanceByteSize;
     const firstInvalidInstanceIndex = (byteOffset + byteCount) / instanceByteSize;
 
-    const visibleLookup = this._compactProxiesEnabled ? this.getVisibleLookup() : undefined;
+    const visibleLookup = this.getVisibleLookup();
     let removedVisibleInstances = false;
     for (let i = firstWholeInstanceIndex; i < firstInvalidInstanceIndex; i++) {
       const treeIndex = treeIndexAttribute.getX(i);
       decrementOrDeleteIndex(mesh.userData.treeIndices, treeIndex);
-      removedVisibleInstances ||= visibleLookup !== undefined && isVisibleInLookup(visibleLookup, treeIndex);
+      removedVisibleInstances ||= isVisibleInLookup(visibleLookup, treeIndex);
     }
     return removedVisibleInstances;
   }
@@ -597,10 +559,6 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
     batchBuffer.mesh.visible = true;
     batchBuffer.mesh.count += instanceCount;
 
-    if (!this._compactProxiesEnabled) {
-      setModelRenderLayers(batchBuffer.mesh, this._styledTreeIndexSets);
-      return;
-    }
     // Only the added instances can introduce new render layers, so avoid rescanning the whole
     // batch here; a full recompute is done once per load burst in updateCompactProxy.
     if (addedVisibleTreeIndices.size > 0) {
@@ -622,14 +580,13 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
     batchBuffer: BatchBuffer
   ): Map<number, number> {
     const treeIndexInterleavedAttribute = this.getTreeIndexAttribute(sourceInstanceAttributes);
-    // Visibility is only tracked for compact proxies; skipped when disabled to keep the original cost.
-    const visibleLookup = this._compactProxiesEnabled ? this.getVisibleLookup() : undefined;
+    const visibleLookup = this.getVisibleLookup();
     const addedVisibleTreeIndices = new Map<number, number>();
 
     for (let i = 0; i < treeIndexInterleavedAttribute.count; i++) {
       const treeIndex = treeIndexInterleavedAttribute.getX(i);
       incrementOrInsertIndex(batchBuffer.mesh.userData.treeIndices, treeIndex);
-      if (visibleLookup !== undefined && isVisibleInLookup(visibleLookup, treeIndex)) {
+      if (isVisibleInLookup(visibleLookup, treeIndex)) {
         incrementOrInsertIndex(addedVisibleTreeIndices, treeIndex);
       }
     }

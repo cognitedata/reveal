@@ -102,25 +102,15 @@ export class SectorLoader {
     this._collectStatisticsCallback(prioritizedResult.spentBudget);
 
     const hasSectorChanged = this._modelStateHandler.hasStateChanged.bind(this._modelStateHandler);
-    // With an unlimited budget nothing has to be evicted to make room, so models with keepLoadedSectors
-    // keep loaded sectors when they leave the view instead of unloading and later rebuilding them.
-    // Turning this off does not unload kept sectors immediately; they are unloaded by the next sector
-    // update, for example when the camera moves. Setting a limited budget starts such an update.
-    const modelsKeepingLoadedSectors =
-      input.budget.maximumRenderCost === Infinity
-        ? new Set(
-            visibleCadModels
-              .filter(model => model.keepLoadedSectors)
-              .map(model => model.cadModelMetadata.modelIdentifier.revealInternalId)
-          )
-        : new Set<symbol>();
+    // With an unlimited budget nothing has to be evicted to make room, so loaded sectors are kept when
+    // they leave the view instead of being unloaded and later rebuilt. Memory then grows with every part
+    // of the models that has been viewed. Setting a limited budget starts a sector update that unloads them.
+    const keepLoadedSectors = input.budget.maximumRenderCost === Infinity;
 
     const changedSectors = prioritizedResult.wantedSectors.filter(
       sector =>
-        !(
-          sector.levelOfDetail === LevelOfDetail.Discarded &&
-          modelsKeepingLoadedSectors.has(sector.modelIdentifier.revealInternalId)
-        ) && hasSectorChanged(sector.modelIdentifier.revealInternalId, sector.metadata.id, sector.levelOfDetail)
+        !(keepLoadedSectors && sector.levelOfDetail === LevelOfDetail.Discarded) &&
+        hasSectorChanged(sector.modelIdentifier.revealInternalId, sector.metadata.id, sector.levelOfDetail)
     );
 
     this._progressHelper.reset(changedSectors.length);

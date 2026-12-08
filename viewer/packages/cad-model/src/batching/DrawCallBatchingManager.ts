@@ -14,6 +14,5 @@ export interface DrawCallBatchingManager {
    * to avoid computing them a second time.
    */
   updateCompactProxies(options?: { batchLayersAreCurrent?: boolean }): void;
-  setCompactProxiesEnabled(enabled: boolean): void;
   dispose(): void;
 }

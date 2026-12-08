@@ -55,9 +55,6 @@ export class CadNode extends Object3D<Object3DEventMap & { update: undefined }> 
   private readonly _lockedTreeIndices = new Set<number>();
   private readonly _lockedSectorIds = new Set<number>();
 
-  private _renderOnlyVisibleInstances = true;
-  private _keepLoadedSectors = true;
-
   public readonly type = 'CadNode';
 
   constructor(model: CadModelMetadata, sectorRepository: SectorRepository, pickCacheInvalidator: PickCacheInvalidator) {
@@ -113,7 +110,6 @@ export class CadNode extends Object3D<Object3DEventMap & { update: undefined }> 
         }
       }
     );
-    this._geometryBatchingManager.setCompactProxiesEnabled(this._renderOnlyVisibleInstances);
     this._rootSector = new RootSectorNode(model);
 
     this._rootSector.add(this._batchedGeometryMeshGroup);
@@ -238,27 +234,6 @@ export class CadNode extends Object3D<Object3DEventMap & { update: undefined }> 
       // The traversal above has just recomputed the layers of every batch mesh
       this._geometryBatchingManager?.updateCompactProxies({ batchLayersAreCurrent: true });
     }
-  }
-
-  get renderOnlyVisibleInstances(): boolean {
-    return this._renderOnlyVisibleInstances;
-  }
-
-  set renderOnlyVisibleInstances(enabled: boolean) {
-    if (this._renderOnlyVisibleInstances === enabled) {
-      return;
-    }
-    this._renderOnlyVisibleInstances = enabled;
-    this._geometryBatchingManager?.setCompactProxiesEnabled(enabled);
-    this._needsRedraw = true;
-  }
-
-  get keepLoadedSectors(): boolean {
-    return this._keepLoadedSectors;
-  }
-
-  set keepLoadedSectors(enabled: boolean) {
-    this._keepLoadedSectors = enabled;
   }
 
   get prioritizedAreas(): PrioritizedArea[] {

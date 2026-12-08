@@ -13,7 +13,6 @@ import type { SectorRepository } from '@reveal/sector-loader';
 import { Mock } from 'moq.ts';
 import { PickCacheInvalidator } from '@reveal/utilities';
 import { createMockedConsumedSector, createWantedSectorMock } from '@reveal/sector-loader/tests/mockSectorUtils';
-import { MultiBufferBatchingManager } from '../batching/MultiBufferBatchingManager';
 
 describe(CadNode.name, () => {
   test('should return needsRedraw state correctly', () => {
@@ -246,30 +245,6 @@ describe(CadNode.name, () => {
     cadNode.defaultNodeAppearance = newAppearance;
 
     expect(setModelRenderLayersSpy).toHaveBeenCalled();
-  });
-
-  test('renderOnlyVisibleInstances is enabled by default and requests a redraw when changed', () => {
-    const setCompactProxiesEnabledSpy = vi.spyOn(MultiBufferBatchingManager.prototype, 'setCompactProxiesEnabled');
-    const cadNode = createCadNode();
-    expect(cadNode.renderOnlyVisibleInstances).toBe(true);
-    expect(setCompactProxiesEnabledSpy).toHaveBeenLastCalledWith(true);
-    cadNode.resetRedraw();
-
-    cadNode.renderOnlyVisibleInstances = false;
-
-    expect(cadNode.renderOnlyVisibleInstances).toBe(false);
-    expect(setCompactProxiesEnabledSpy).toHaveBeenLastCalledWith(false);
-    expect(cadNode.needsRedraw).toBe(true);
-    setCompactProxiesEnabledSpy.mockRestore();
-  });
-
-  test('keepLoadedSectors is enabled by default and can be disabled', () => {
-    const cadNode = createCadNode();
-    expect(cadNode.keepLoadedSectors).toBe(true);
-
-    cadNode.keepLoadedSectors = false;
-
-    expect(cadNode.keepLoadedSectors).toBe(false);
   });
 
   test('clippingPlanes getter returns current clipping planes', () => {

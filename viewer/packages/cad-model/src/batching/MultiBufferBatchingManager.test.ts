@@ -429,7 +429,6 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
         compactProxyHooks: { onDeferredRebuild: onCompactProxiesRebuilt, getVisibleNodesVersion: () => visibleVersion }
       }
     );
-    manager.setCompactProxiesEnabled(true);
   });
 
   afterEach(() => {
@@ -636,20 +635,6 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  test('re-enabling compact proxies rebuilds them', () => {
-    manager.batchGeometries([createGeometry([1, 2, 3, 4, 5])], 1);
-    manager.updateCompactProxies();
-    manager.setCompactProxiesEnabled(false);
-
-    styledIndexSets.visible.add(3);
-    visibleVersion++;
-    manager.updateCompactProxies();
-    manager.setCompactProxiesEnabled(true);
-
-    expect(proxyTreeIndices()).toEqual([2, 3]);
-    expect(batchMesh().layers.mask).toBe(0);
-  });
-
   test('a rebuilt proxy only uploads the instances in use', () => {
     manager.batchGeometries([createGeometry([1, 2, 3, 4, 5])], 1);
 
@@ -693,40 +678,6 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
     expect(batchMesh().count).toBe(2);
   });
 
-  test('when disabled, layers are recomputed immediately on removal as in the original behaviour', () => {
-    manager.setCompactProxiesEnabled(false);
-    manager.batchGeometries([createGeometry([2, 3])], 1);
-    manager.batchGeometries([createGeometry([4, 5])], 2);
-    expect(batchMesh().layers.mask).not.toBe(0);
-
-    manager.removeSectorBatches(1);
-
-    expect(batchMesh().layers.mask).toBe(0);
-    expect(proxyMesh()).toBeUndefined();
-  });
-
-  test('when disabled, adding visible instances enables layers immediately', () => {
-    manager.setCompactProxiesEnabled(false);
-    manager.batchGeometries([createGeometry([4, 5])], 1);
-    expect(batchMesh().layers.mask).toBe(0);
-
-    manager.batchGeometries([createGeometry([2, 6])], 2);
-
-    expect(batchMesh().layers.mask).not.toBe(0);
-    expect(proxyMesh()).toBeUndefined();
-  });
-
-  test('disabling removes existing proxies and renders the batch mesh again', () => {
-    manager.batchGeometries([createGeometry([1, 2, 3, 4, 5])], 1);
-    manager.updateCompactProxies();
-    expect(proxyMesh()).toBeDefined();
-
-    manager.setCompactProxiesEnabled(false);
-
-    expect(proxyMesh()).toBeUndefined();
-    expect(batchMesh().layers.mask).not.toBe(0);
-  });
-
   test('dispose() removes proxies, releases their geometry and cancels a pending rebuild', () => {
     manager.batchGeometries([createGeometry([1, 3, 4, 5])], 1);
     manager.batchGeometries([createGeometry([2, 6, 7, 8])], 2);
@@ -745,14 +696,18 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  test('a removed proxy releases its geometry', () => {
+  test('a proxy is removed and releases its geometry when no instance is visible anymore', () => {
     manager.batchGeometries([createGeometry([1, 2, 3, 4, 5])], 1);
     manager.updateCompactProxies();
     const disposeSpy = vi.spyOn(requireProxyMesh().geometry, 'dispose');
 
-    manager.setCompactProxiesEnabled(false);
+    styledIndexSets.visible.remove(2);
+    visibleVersion++;
+    manager.updateCompactProxies();
 
+    expect(proxyMesh()).toBeUndefined();
     expect(disposeSpy).toHaveBeenCalledTimes(1);
+    expect(batchMesh().layers.mask).toBe(0);
   });
 
   test('a proxy owns copies of the template attributes of the batch', () => {
@@ -785,36 +740,7 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
   }
 });
 
-test(`${MultiBufferBatchingManager.name} does not create compact proxies by default`, () => {
-  const geometryGroup = new Group();
-  const visible = new IndexSet([2]);
-  // The lookup of visible nodes is built from the ranges of the visible set
-  const visibleRangesSpy = vi.spyOn(visible, 'toRangeArray');
-  const manager = new MultiBufferBatchingManager(
-    geometryGroup,
-    new Mock<Materials>().object(),
-    {
-      back: new IndexSet(new NumericRange(0, 100)),
-      ghost: new IndexSet(),
-      inFront: new IndexSet(),
-      visible
-    },
-    new TreeIndexToSectorsMap(100),
-    { initialBufferSize: 1024, numberOfInstanceBatches: 1 }
-  );
-  manager.batchGeometries(
-    [createParsedGeometryWithTreeIndices(RevealGeometryCollectionType.BoxCollection, [1, 2, 3, 4, 5], 0)],
-    1
-  );
-
-  manager.updateCompactProxies();
-  manager.removeSectorBatches(1);
-
-  expect(geometryGroup.children.some(child => child.userData.isCompactProxy)).toBe(false);
-  expect(visibleRangesSpy).not.toHaveBeenCalled();
-});
-
-test(`${MultiBufferBatchingManager.name} renders batches in their render layers by default`, () => {
+test(`${MultiBufferBatchingManager.name} renders batches in their render layers`, () => {
   const geometryGroup = new Group();
   const manager = new MultiBufferBatchingManager(
     geometryGroup,
