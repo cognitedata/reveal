@@ -806,7 +806,7 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
       switch (type) {
         case 'cad':
           assert(isClassicIdentifier(options));
-          return this.addCadModelWithSequencer(options, modelLoadSequencer);
+          return this.addCadModelWithSequencer(options, modelLoadSequencer, { modelId, revisionId });
         case 'pointcloud':
           return this.addPointCloudModelWithSequencer(
             { ...options, classicModelRevisionId: { modelId, revisionId } },
@@ -841,12 +841,14 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
 
   private async addCadModelWithSequencer<T extends DataSourceType>(
     options: AddModelOptions<T>,
-    modelLoadSequencer: SequencerFunction<void>
+    modelLoadSequencer: SequencerFunction<void>,
+    classicModelRevisionId?: { modelId: number; revisionId: number }
   ): Promise<CogniteCadModel> {
     try {
       const nodesApiClient = this._dataSource.getNodesApiClient();
 
-      const { modelId, revisionId } = await getModelAndRevisionId(options, this._cdfSdkClient);
+      const { modelId, revisionId } =
+        classicModelRevisionId ?? (await getModelAndRevisionId(options, this._cdfSdkClient));
 
       const cadNode = await this._revealManagerHelper.addCadModel({
         ...options,
@@ -2015,17 +2017,16 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
       }
     }
     {
-      // Do not refresh renderer when CAD picking is active as it would create a bleed through during TreeIndex computing.
-      this._forceStopRendering = true;
-
       const cadModels = this.getModels('cad');
       const cadNodes = cadModels.map(x => x.cadNode);
-      const cadResults = await this._pickingHandler.intersectCadNodes(
-        cadNodes,
-        input,
-        options?.asyncCADIntersection ?? true
-      );
-      this._forceStopRendering = false;
+      // Do not refresh the renderer while a CAD pick hides models, as the frame would show them missing.
+      // A pick that renders all the models together does not hide any, so the viewer keeps rendering.
+      this._forceStopRendering = this._pickingHandler.hidesModelsWhilePicking(cadNodes);
+      const cadResults = await this._pickingHandler
+        .intersectCadNodes(cadNodes, input, options?.asyncCADIntersection ?? true)
+        .finally(() => {
+          this._forceStopRendering = false;
+        });
 
       if (cadResults.length > 0) {
         const result = cadResults[0]; // Nearest intersection
