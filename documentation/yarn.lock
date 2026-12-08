@@ -1702,9 +1702,9 @@ __metadata:
     "@docusaurus/core": 3.10.2
     "@docusaurus/preset-classic": 3.10.2
     "@docusaurus/remark-plugin-npm2yarn": 3.10.2
-    "@types/react": 19.3.0
-    "@uiw/codemirror-theme-material": 4.25.12
-    "@uiw/react-codemirror": 4.25.12
+    "@types/react": 19.3.3
+    "@uiw/codemirror-theme-material": 4.25.14
+    "@uiw/react-codemirror": 4.25.14
     clsx: 2.1.1
     copyfiles: 2.4.1
     cross-env: 10.1.0
@@ -1713,8 +1713,8 @@ __metadata:
     react: 19.3.1
     react-dom: 19.3.1
     replace: 1.2.2
-    rimraf: 6.1.3
-    styled-components: 6.6.0
+    rimraf: 6.1.4
+    styled-components: 6.7.0
     typedoc: 0.28.20
     typedoc-plugin-markdown: 4.14.1
     typedoc-plugin-no-inherit: 1.6.1
@@ -4502,21 +4502,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/react@npm:*":
+"@types/react@npm:*, @types/react@npm:19.3.3":
   version: 19.3.3
   resolution: "@types/react@npm:19.3.3"
   dependencies:
     csstype: ^3.2.2
   checksum: 9be36f93a7334a6a3e0efec5aa600ea3ef85a553687eae7b7f644f80dc90ff376c5483ea1d4474bfce55873ceb07171348bce52178c6c7a7cea70d9549ec93c7
-  languageName: node
-  linkType: hard
-
-"@types/react@npm:19.3.0":
-  version: 19.3.0
-  resolution: "@types/react@npm:19.3.0"
-  dependencies:
-    csstype: ^3.2.2
-  checksum: 1cc51d4b76e5855da231e8b5afbde76db000eb3fffa5a8087a93eef1c168e86f90d10b7dae08dabf7a6ac327a254604406e6ede45c952d39d24dd0da6f856790
   languageName: node
   linkType: hard
 
@@ -4682,9 +4673,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@uiw/codemirror-extensions-basic-setup@npm:4.25.12":
-  version: 4.25.12
-  resolution: "@uiw/codemirror-extensions-basic-setup@npm:4.25.12"
+"@uiw/codemirror-extensions-basic-setup@npm:4.25.14":
+  version: 4.25.14
+  resolution: "@uiw/codemirror-extensions-basic-setup@npm:4.25.14"
   dependencies:
     "@codemirror/autocomplete": ^6.0.0
     "@codemirror/commands": ^6.0.0
@@ -4701,24 +4692,24 @@ __metadata:
     "@codemirror/search": ">=6.0.0"
     "@codemirror/state": ">=6.0.0"
     "@codemirror/view": ">=6.0.0"
-  checksum: a0876b16ce0ba12acda75c4d5c37db5f5aceb56cccf517e966a4de29613042480a5b835cd7a2862c5cde2066377fe8b7b6cf19a38b968ad0209451ff35acb245
+  checksum: 07138e73dec518d3923c51fd7a79613938e2e20c9a0318a3137c217107c96c47cd70e5870dbca1bff6abbb6b47bc92cda6b81440cd13927c12168d12d0875ccb
   languageName: node
   linkType: hard
 
-"@uiw/codemirror-theme-material@npm:4.25.12":
-  version: 4.25.12
-  resolution: "@uiw/codemirror-theme-material@npm:4.25.12"
+"@uiw/codemirror-theme-material@npm:4.25.14":
+  version: 4.25.14
+  resolution: "@uiw/codemirror-theme-material@npm:4.25.14"
   dependencies:
     "@babel/runtime": ^7.18.6
     "@lezer/highlight": ^1.0.0
-    "@uiw/codemirror-themes": 4.25.12
-  checksum: ee331e169da4fde366a916c61091da5329d8ee496274339603dfc3956dc1421ba0b67b50ce23a32ea78b8ed00bcf5aa4814705826d8de11ba5e11338a6dca193
+    "@uiw/codemirror-themes": 4.25.14
+  checksum: 9ddbf623f361615be83a47caa0e9a268bd104eced424d9c8332be3f4524d18daedfefb016c06ac4343fc60d6ce8764126ec497ede55aaab8f6353077fda7c6a2
   languageName: node
   linkType: hard
 
-"@uiw/codemirror-themes@npm:4.25.12":
-  version: 4.25.12
-  resolution: "@uiw/codemirror-themes@npm:4.25.12"
+"@uiw/codemirror-themes@npm:4.25.14":
+  version: 4.25.14
+  resolution: "@uiw/codemirror-themes@npm:4.25.14"
   dependencies:
     "@codemirror/language": ^6.0.0
     "@codemirror/state": ^6.0.0
@@ -4727,19 +4718,19 @@ __metadata:
     "@codemirror/language": ">=6.0.0"
     "@codemirror/state": ">=6.0.0"
     "@codemirror/view": ">=6.0.0"
-  checksum: dfd023c1ae0c5da469bb5cf088fc70880b1a9125383f9d93cb14d0558bad6bf0426339bf22896a84b648136dd9a977d912f88feb344bf7af9bd8d51a12d0b743
+  checksum: f4366bfdcb0d678a00cf4b7c796b12a81fa92e1e0949d9552b07df624dcd6197727fb5479737c68cebf03073101df5656a099149cabae901874d169f8a3c020f
   languageName: node
   linkType: hard
 
-"@uiw/react-codemirror@npm:4.25.12":
-  version: 4.25.12
-  resolution: "@uiw/react-codemirror@npm:4.25.12"
+"@uiw/react-codemirror@npm:4.25.14":
+  version: 4.25.14
+  resolution: "@uiw/react-codemirror@npm:4.25.14"
   dependencies:
     "@babel/runtime": ^7.18.6
     "@codemirror/commands": ^6.1.0
     "@codemirror/state": ^6.1.1
     "@codemirror/theme-one-dark": ^6.0.0
-    "@uiw/codemirror-extensions-basic-setup": 4.25.12
+    "@uiw/codemirror-extensions-basic-setup": 4.25.14
     codemirror: ^6.0.0
   peerDependencies:
     "@babel/runtime": ">=7.11.0"
@@ -4749,7 +4740,7 @@ __metadata:
     codemirror: ">=6.0.0"
     react: ">=17.0.0"
     react-dom: ">=17.0.0"
-  checksum: 152929c19047bb70a124d0b71f6b3d908e30b3f40c260a9753a606227da5c647485ecc4abda3f47e502b38049ac7f2f163041e66ebb89418221bba66d566e635
+  checksum: 053d5d31d89286e8338ec98566bf3ba63694fdbcc58840afa9ea728f5cccb43682d6c4e1b1dbf439691772e857adfe620f50e9f97bdc96efa1eaa8ae3d143a79
   languageName: node
   linkType: hard
 
@@ -7811,14 +7802,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^13.0.3":
-  version: 13.0.7
-  resolution: "glob@npm:13.0.7"
+"glob@npm:^14.0.3":
+  version: 14.0.8
+  resolution: "glob@npm:14.0.8"
   dependencies:
-    minimatch: ^10.2.2
+    minimatch: ^11.0.8
     minipass: ^7.1.3
-    path-scurry: ^2.0.2
-  checksum: 5dde5b1f983d24e5079e68c805965e87e9380b328fda7a0e6619377379bf1faf0436450fbe218292111a1e4d185f2d4eea38e66214113f43382a88035d47731e
+    path-scurry: ^3.0.0
+  checksum: da850589e47bb9b7f8b4bac6e86b74db6aef1ef3ae2e889295141a7704c6e129dd1c4a823b82e9a70f0b253d9c120e6ad42324e1f79428043d88eedc8fd4b021
   languageName: node
   linkType: hard
 
@@ -10405,7 +10396,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^10.2.2, minimatch@npm:^10.2.5":
+"minimatch@npm:^10.2.5":
   version: 10.2.6
   resolution: "minimatch@npm:10.2.6"
   dependencies:
@@ -10414,7 +10405,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.0":
+"minimatch@npm:^11.0.0, minimatch@npm:^11.0.8":
   version: 11.0.11
   resolution: "minimatch@npm:11.0.11"
   dependencies:
@@ -11126,13 +11117,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"path-scurry@npm:^2.0.2":
-  version: 2.0.2
-  resolution: "path-scurry@npm:2.0.2"
+"path-scurry@npm:^3.0.0":
+  version: 3.0.3
+  resolution: "path-scurry@npm:3.0.3"
   dependencies:
     lru-cache: ^11.0.0
     minipass: ^7.1.2
-  checksum: a723afe86e342e19dd1b49ce4f5b64a9a84b1e2e07ffc62f051c11623ecd461b1bf1599eee1ecacfce03dda8b6bb866a5df80c0ded45375d258ff22f631920a7
+  checksum: 15e67929ce14f39dc0f30e9581e97f9506984707d293c03e1dc1be388f84eb903ecd5a0d5b5324df7267f5df56bc02936311386b6230ac1c9ddd22bcd28d8357
   languageName: node
   linkType: hard
 
@@ -12850,15 +12841,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"rimraf@npm:6.1.3":
-  version: 6.1.3
-  resolution: "rimraf@npm:6.1.3"
+"rimraf@npm:6.1.4":
+  version: 6.1.4
+  resolution: "rimraf@npm:6.1.4"
   dependencies:
-    glob: ^13.0.3
+    glob: ^14.0.3
     package-json-from-dist: ^1.0.1
   bin:
     rimraf: dist/esm/bin.mjs
-  checksum: 797dabd9b03a154a863c20e0bd0066214a3a7165d30a358852b63b96f9463d360f59d56db6ccbaebac6fe2ff5c93dea2cddd547855bba1a1e1d5361c31e7456a
+  checksum: 32541e50178bb627c4a76c0b5b3e8f4edd93e0ab2cc26046ae25e9bd929322a54e8d069db2882b6c7ce206783aae0ba4ec50e90df7fdfae91cf422995f9edcb2
   languageName: node
   linkType: hard
 
@@ -13598,9 +13589,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"styled-components@npm:6.6.0":
-  version: 6.6.0
-  resolution: "styled-components@npm:6.6.0"
+"styled-components@npm:6.7.0":
+  version: 6.7.0
+  resolution: "styled-components@npm:6.7.0"
   dependencies:
     "@emotion/is-prop-valid": 1.4.0
     "@types/stylis": 4.2.7
@@ -13619,7 +13610,7 @@ __metadata:
       optional: true
     react-native:
       optional: true
-  checksum: 8d45076d14aa9b5a00e9bd763456d2be699bdae791066bb493e3f13d6a83d4763eebd4f68154379e50100afdf8a2312c5d814dca3bc47d8123751a1b3815c6de
+  checksum: c96da9090d3500277df1736d55c85a04957706a2982cebe3232d20b4987d6172a29b4fe9e848e8d290875b4559e93cbb5f9ddf04de8be62096a49bfd14bc7bc3
   languageName: node
   linkType: hard
 
