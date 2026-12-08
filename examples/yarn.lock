@@ -30,7 +30,7 @@ __metadata:
     "@cognite/sdk": "npm:^10.1.3"
     "@types/dat.gui": "npm:^0.7.5"
     "@types/lodash": "npm:^4.14.190"
-    "@types/react": "npm:19.3.0"
+    "@types/react": "npm:19.3.3"
     "@types/react-dom": "npm:19.3.0"
     "@types/stats.js": "npm:^0.17.0"
     "@types/three": "npm:^0.186.0"
@@ -44,7 +44,7 @@ __metadata:
     react: "npm:19.3.1"
     react-dom: "npm:19.3.1"
     stats.js: "npm:0.17.0"
-    styled-components: "npm:6.6.0"
+    styled-components: "npm:6.7.0"
     three: "npm:0.186.1"
     ts-loader: "npm:9.6.2"
     typescript: "npm:^6.0.0"
@@ -808,12 +808,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/react@npm:19.3.0":
-  version: 19.3.0
-  resolution: "@types/react@npm:19.3.0"
+"@types/react@npm:19.3.3":
+  version: 19.3.3
+  resolution: "@types/react@npm:19.3.3"
   dependencies:
     csstype: "npm:^3.2.2"
-  checksum: 10/2f4589222fd9c512e1ef78e65f334ade8777400add8ec0803fcc3a044761679b7984ba8410a890af24255383c3251a568bb692b60acfa22397ba0a64b2e032bf
+  checksum: 10/d892d32fa78dcc07f937640e32815e8f792d664b661f2cf960d4f84f4799a0b774fbd45ee0ed6490040635038f3cee3a6bea641743be39c6965e8f4575accbcb
   languageName: node
   linkType: hard
 
@@ -3327,9 +3327,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"styled-components@npm:6.6.0":
-  version: 6.6.0
-  resolution: "styled-components@npm:6.6.0"
+"styled-components@npm:6.7.0":
+  version: 6.7.0
+  resolution: "styled-components@npm:6.7.0"
   dependencies:
     "@emotion/is-prop-valid": "npm:1.4.0"
     "@types/stylis": "npm:4.2.7"
@@ -3348,7 +3348,7 @@ __metadata:
       optional: true
     react-native:
       optional: true
-  checksum: 10/9fb89f35968760114480ebdc157468d917ab0de18f3eb55cc3ec7293aa5d68bc700d12b5d6a088baf2f35632863bfa38a32da36a476bb1927ed7691591316f40
+  checksum: 10/6d14d8758eb94e5c1e07a3bff8174c4003fdff53b5011955ec4bbddea5e3dcc8ce8d6458aa70bd2bc341e296b526f0571f1ba20fce79a35f7ba14f72b0c5619f
   languageName: node
   linkType: hard
 
