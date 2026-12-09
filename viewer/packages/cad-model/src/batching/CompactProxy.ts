@@ -78,7 +78,7 @@ export class CompactProxy {
         instance++;
         continue;
       }
-      // Copy each run of consecutive visible instances with one set() instead of one per instance
+      // Each run of consecutive visible instances is copied in one go
       const runStart = instance;
       while (instance < batchInstanceCount && isVisible(instance)) {
         instance++;
@@ -96,11 +96,9 @@ export class CompactProxy {
   }
 
   public dispose(): void {
-    // Safe to dispose: the proxy owns all its attributes (see createOwnedTemplateGeometry).
     this._mesh.geometry.dispose();
   }
 
-  // Only the part of the instance data that is in use is uploaded, not its whole capacity
   private markForUpload(usedByteSize: number): void {
     GeometryBufferUtils.getAttributes(this._mesh.geometry, InterleavedBufferAttribute).forEach(({ attribute }) => {
       attribute.data.clearUpdateRanges();
@@ -113,9 +111,8 @@ export class CompactProxy {
 }
 
 /**
- * Copies the non-instanced template attributes (and index) of a batch geometry. The batch mesh
- * shares these with geometries it replaced, so a proxy needs its own copies to be safely disposed;
- * template geometries are small (a single primitive), so the copies are cheap.
+ * Copies the non-instanced template attributes (and index) of a batch geometry to
+ * be able to safely dispose them later
  */
 function createOwnedTemplateGeometry(source: BufferGeometry): BufferGeometry {
   const geometry = new BufferGeometry();

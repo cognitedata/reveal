@@ -32,9 +32,7 @@ export class VisibleTreeIndexLookup {
   }
 
   public isVisible(treeIndex: number): boolean {
-    // The lookup only reaches the highest visible tree index, so hidden tree indices are often beyond
-    // its end. Reading a typed array out of bounds is several times slower than checking the length
-    // first, and this runs once per instance.
+    // Checking the length first is faster than reading a typed array out of bounds
     return treeIndex < this._isVisibleByTreeIndex.length && this._isVisibleByTreeIndex[treeIndex] === 1;
   }
 }

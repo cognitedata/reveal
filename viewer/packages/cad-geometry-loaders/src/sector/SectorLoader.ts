@@ -102,9 +102,7 @@ export class SectorLoader {
     this._collectStatisticsCallback(prioritizedResult.spentBudget);
 
     const hasSectorChanged = this._modelStateHandler.hasStateChanged.bind(this._modelStateHandler);
-    // With an unlimited budget nothing has to be evicted to make room, so loaded sectors are kept when
-    // they leave the view instead of being unloaded and later rebuilt. Memory then grows with every part
-    // of the models that has been viewed. Setting a limited budget starts a sector update that unloads them.
+    // With an unlimited budget nothing has to be evicted, so loaded sectors are kept when they leave the view
     const keepLoadedSectors = input.budget.maximumRenderCost === Infinity;
 
     const changedSectors = prioritizedResult.wantedSectors.filter(
