@@ -2,7 +2,14 @@
  * Copyright 2026 Cognite AS
  */
 import { DepthTexture, Group, Mesh, Texture } from 'three';
-import { getPointCloudPostProcessingMaterial, RenderLayer, setModelRenderLayers } from './renderUtilities';
+import {
+  getLayerMask,
+  getPointCloudPostProcessingMaterial,
+  getRenderLayerMask,
+  RenderLayer,
+  setModelRenderLayers
+} from './renderUtilities';
+import type { StyledTreeIndexSets } from './types';
 import { IndexSet } from '@reveal/utilities';
 import type { PointCloudPostProcessingOptions } from '../render-passes/types';
 import {
@@ -96,7 +103,53 @@ describe(getPointCloudPostProcessingMaterial.name, () => {
   });
 });
 
+describe(getRenderLayerMask.name, () => {
+  const stylingSets: StyledTreeIndexSets = {
+    back: new IndexSet([1, 2]),
+    ghost: new IndexSet([3]),
+    inFront: new IndexSet([4]),
+    visible: new IndexSet([1, 3, 4])
+  };
+
+  test('returns the layer of the styled set a visible tree index is in', () => {
+    expect(getRenderLayerMask(new Map([[1, 1]]), stylingSets)).toBe(getLayerMask(RenderLayer.Back));
+    expect(getRenderLayerMask(new Map([[3, 1]]), stylingSets)).toBe(getLayerMask(RenderLayer.Ghost));
+    expect(getRenderLayerMask(new Map([[4, 1]]), stylingSets)).toBe(getLayerMask(RenderLayer.InFront));
+  });
+
+  test('combines the layers of all tree indices', () => {
+    const treeIndices = new Map([
+      [1, 2],
+      [4, 1]
+    ]);
+
+    expect(getRenderLayerMask(treeIndices, stylingSets)).toBe(
+      getLayerMask(RenderLayer.Back) | getLayerMask(RenderLayer.InFront)
+    );
+  });
+
+  test('returns no layers when none of the tree indices are visible', () => {
+    expect(getRenderLayerMask(new Map([[2, 1]]), stylingSets)).toBe(0);
+    expect(getRenderLayerMask(new Map(), stylingSets)).toBe(0);
+  });
+});
+
 describe(setModelRenderLayers.name, () => {
+  test('setModelRenderLayers() draws an object in the layers of its tree indices only', () => {
+    const mesh = new Mesh();
+    mesh.userData.treeIndices = new Map([[1, 1]]);
+    mesh.layers.enableAll();
+
+    setModelRenderLayers(mesh, {
+      back: new IndexSet(),
+      ghost: new IndexSet([1]),
+      inFront: new IndexSet(),
+      visible: new IndexSet([1])
+    });
+
+    expect(mesh.layers.mask).toBe(getLayerMask(RenderLayer.Ghost));
+  });
+
   test('setModelRenderLayers() does not change the layers of compact proxies', () => {
     const root = new Group();
     const mesh = new Mesh();

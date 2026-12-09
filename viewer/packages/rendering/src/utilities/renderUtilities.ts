@@ -322,10 +322,33 @@ export function hasStyledNodes(
   return { back: totalBackIndices > 0, ghost: totalGhostIndices > 0, inFront: totalInFrontIndices > 0 };
 }
 
-export function setModelRenderLayers(rootNode: Object3D, stylingSets: StyledTreeIndexSets): void {
+/**
+ * Returns the mask of the render layers an object holding the given tree indices must be drawn in.
+ * @param treeIndices The tree indices in the object, mapped to the number of times each occurs.
+ * @param stylingSets The styled sets that decide the visibility and render layers of nodes.
+ */
+export function getRenderLayerMask(treeIndices: Map<number, number>, stylingSets: StyledTreeIndexSets): number {
   const { back, ghost, inFront, visible } = stylingSets;
+  if (!visible.hasIntersectionWithMap(treeIndices)) {
+    return 0;
+  }
+
+  let layerMask = 0;
+  if (back.hasIntersectionWithMap(treeIndices)) {
+    layerMask |= getLayerMask(RenderLayer.Back);
+  }
+  if (ghost.hasIntersectionWithMap(treeIndices)) {
+    layerMask |= getLayerMask(RenderLayer.Ghost);
+  }
+  if (inFront.hasIntersectionWithMap(treeIndices)) {
+    layerMask |= getLayerMask(RenderLayer.InFront);
+  }
+  return layerMask;
+}
+
+export function setModelRenderLayers(rootNode: Object3D, stylingSets: StyledTreeIndexSets): void {
   rootNode.traverse(node => {
-    // The batching manager owns the layers of compact proxies
+    // Compact proxies get the layers of their batch from the compact proxy manager
     if (node.userData?.isCompactProxy === true) {
       return;
     }
@@ -334,18 +357,7 @@ export function setModelRenderLayers(rootNode: Object3D, stylingSets: StyledTree
     if (objectTreeIndices === undefined) {
       return;
     }
-
-    if (visible.hasIntersectionWithMap(objectTreeIndices)) {
-      if (back.hasIntersectionWithMap(objectTreeIndices)) {
-        node.layers.enable(RenderLayer.Back);
-      }
-      if (ghost.hasIntersectionWithMap(objectTreeIndices)) {
-        node.layers.enable(RenderLayer.Ghost);
-      }
-      if (inFront.hasIntersectionWithMap(objectTreeIndices)) {
-        node.layers.enable(RenderLayer.InFront);
-      }
-    }
+    node.layers.mask = getRenderLayerMask(objectTreeIndices, stylingSets);
   });
 }
 
