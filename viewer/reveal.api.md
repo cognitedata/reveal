@@ -491,8 +491,6 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     get360AnnotationIntersectionFromPixel(offsetX: number, offsetY: number): Promise<null | Image360AnnotationIntersection<DataSourceT>>;
     get360ImageCollections(): Image360Collection<DataSourceT>[];
     getActive360ImageInfo(): Image360WithCollection<DataSourceT> | undefined;
-    get image360DragRotationDirection(): Image360DragRotationDirection;
-    set image360DragRotationDirection(direction: Image360DragRotationDirection);
     // @beta
     getAnyIntersectionFromPixel(pixelCoords: Vector2, options?: {
         stopOnHitting360Icon?: boolean;
@@ -502,6 +500,8 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     // @deprecated
     getClippingPlanes(): Plane[];
     getGlobalClippingPlanes(): Plane[];
+    // @beta
+    getImage360DragMode(): Image360DragMode;
     getIntersectionFromPixel(offsetX: number, offsetY: number): Promise<null | Intersection<DataSourceT>>;
     getNormalizedPixelCoordinates(pixelCoords: Vector2): Vector2;
     getPixelCoordinatesFromEvent(event: PointerEvent | WheelEvent): Vector2;
@@ -560,6 +560,8 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     // @deprecated
     setClippingPlanes(clippingPlanes: Plane[]): void;
     setGlobalClippingPlanes(clippingPlanes: Plane[]): void;
+    // @beta
+    setImage360DragMode(mode: Image360DragMode): void;
     setLogLevel(level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'silent' | 'none'): void;
     setResolutionOptions(options: ResolutionOptions): void;
     setViewState(state: ViewerState): Promise<void>;
@@ -584,6 +586,8 @@ export interface Cognite3DViewerOptions {
     // @beta
     hasEventListeners?: boolean;
     htmlClusterOptions?: HtmlClusterOptions;
+    // @beta
+    image360DragMode?: Image360DragMode;
     loadingIndicatorStyle?: {
         placement: 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
         opacity: number;
@@ -1420,6 +1424,9 @@ export type Image360DataModelIdentifier = Image360BaseIdentifier & {
     source?: 'dm' | 'cdm';
 };
 
+// @beta
+export type Image360DragMode = 'rotateCamera' | 'dragImage';
+
 // @public
 export type Image360EnteredDelegate<T extends DataSourceType = ClassicDataSourceType> = (image360: Image360<T>, revision: Image360Revision<T>) => void;
 
@@ -1454,9 +1461,6 @@ export interface Image360Revision<T extends DataSourceType = ClassicDataSourceTy
     getAnnotations(): Promise<Image360Annotation<T>[]>;
     getPreviewThumbnailUrl(): Promise<string | undefined>;
 }
-
-// @public
-export type Image360DragRotationDirection = 'normal' | 'inverted';
 
 // @public
 export type Image360RevisionId<T extends DataSourceType> = T extends DMDataSourceType ? DMInstanceRef : string;

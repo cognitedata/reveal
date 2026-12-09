@@ -44,7 +44,7 @@ import { CognitePointCloudModel, PointCloudPickingHandler } from '@reveal/pointc
 import type {
   AddImage360Options,
   Cognite3DViewerOptions,
-  Image360DragRotationDirection,
+  Image360DragMode,
   Intersection,
   CadModelBudget,
   CadIntersection,
@@ -382,17 +382,20 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
         this._activeCameraManager,
         this._mouseHandler,
         this._events.beforeSceneRendered,
-        options.hasEventListeners,
         {
-          platformMaxPointsSize: getMaxPointSize(this._renderer),
-          enableHtmlClusters: options.enableHtmlClusters ?? false,
-          htmlClusterOptions: {
-            clusterFadeStartDistance: options.htmlClusterOptions?.fadeStartDistance,
-            clusterFadeEndDistance: options.htmlClusterOptions?.fadeEndDistance,
-            clusterDistanceThreshold: options.htmlClusterOptions?.clusterDistanceThreshold,
-            maxOctreeDepth: options.htmlClusterOptions?.maxOctreeDepth
-          },
-          enableFloorIcons: options.enableFloorIcons ?? false
+          hasEventListeners: options.hasEventListeners,
+          dragMode: options.image360DragMode,
+          iconsOptions: {
+            platformMaxPointsSize: getMaxPointSize(this._renderer),
+            enableHtmlClusters: options.enableHtmlClusters ?? false,
+            htmlClusterOptions: {
+              clusterFadeStartDistance: options.htmlClusterOptions?.fadeStartDistance,
+              clusterFadeEndDistance: options.htmlClusterOptions?.fadeEndDistance,
+              clusterDistanceThreshold: options.htmlClusterOptions?.clusterDistanceThreshold,
+              maxOctreeDepth: options.htmlClusterOptions?.maxOctreeDepth
+            },
+            enableFloorIcons: options.enableFloorIcons ?? false
+          }
         }
       );
     }
@@ -987,17 +990,29 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
   }
 
   /**
-   * Drag rotation direction while inside a 360 image.
-   * Defaults to 'normal'. This setting does not affect camera controls outside 360 images.
+   * Returns the drag mode used for the current and subsequent 360 images.
+   * Throws if the viewer is not connected to Cognite Data Fusion.
+   * @beta
    */
-  get image360DragRotationDirection(): Image360DragRotationDirection {
-    return this._image360ApiHelper?.image360DragRotationDirection ?? 'normal';
+  getImage360DragMode(): Image360DragMode {
+    if (this._cdfSdkClient === undefined || this._image360ApiHelper === undefined) {
+      throw new Error('Getting the 360 image drag mode is only supported when connecting to Cognite Data Fusion');
+    }
+    return this._image360ApiHelper.getImage360DragMode();
   }
 
-  set image360DragRotationDirection(direction: Image360DragRotationDirection) {
-    if (this._image360ApiHelper) {
-      this._image360ApiHelper.image360DragRotationDirection = direction;
+  /**
+   * Sets the drag mode for the current and subsequent 360 images.
+   * Does not affect camera controls outside 360 images.
+   * Throws if the viewer is not connected to Cognite Data Fusion.
+   * @param mode How dragging the panorama moves the camera.
+   * @beta
+   */
+  setImage360DragMode(mode: Image360DragMode): void {
+    if (this._cdfSdkClient === undefined || this._image360ApiHelper === undefined) {
+      throw new Error('Setting the 360 image drag mode is only supported when connecting to Cognite Data Fusion');
     }
+    this._image360ApiHelper.setImage360DragMode(mode);
   }
 
   /**

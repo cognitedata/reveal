@@ -182,8 +182,7 @@ function createTestHelper(
     proxyCameraManager,
     mockInputHandler,
     onBeforeSceneRendered,
-    hasEventListeners,
-    iconsOptions,
+    { hasEventListeners, iconsOptions },
     image360Facade
   );
 
@@ -213,14 +212,13 @@ describe(Image360ApiHelper.name, () => {
     vi.useFakeTimers();
   });
 
-  test('configures 360 drag rotation direction on the active camera manager', () => {
+  test('configures the 360 drag mode on the flexible camera manager', () => {
     const { helper: flexibleHelper, innerCameraManager } = createTestHelper(domElement, sdk, 'flexible');
     const flexibleCameraManager = FlexibleCameraManager.as(innerCameraManager)!;
     const setDirectionSpy = vi.spyOn(flexibleCameraManager.controls, 'setStationaryRotationInverted');
 
-    flexibleHelper.image360DragRotationDirection = 'inverted';
+    flexibleHelper.setImage360DragMode('dragImage');
 
-    expect(flexibleHelper.image360DragRotationDirection).toBe('inverted');
     expect(setDirectionSpy).toHaveBeenLastCalledWith(true);
 
     flexibleHelper.dispose();

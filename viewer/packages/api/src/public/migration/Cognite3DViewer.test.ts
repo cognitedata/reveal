@@ -3,7 +3,7 @@
  */
 
 import type { WebGLRenderer } from 'three';
-import { Box3, Mesh, MeshBasicMaterial, Sphere, SphereGeometry, Vector2, Vector3 } from 'three';
+import { Box3, Matrix4, Mesh, MeshBasicMaterial, Sphere, SphereGeometry, Vector2, Vector3 } from 'three';
 import TWEEN from '@tweenjs/tween.js';
 import { CogniteClient } from '@cognite/sdk';
 import { CdfModelMetadataProvider, CdfModelDataProvider, File3dFormat } from '@reveal/data-providers';
@@ -16,10 +16,16 @@ import { PickingHandler } from '@reveal/cad-model';
 
 import { It, Mock } from 'moq.ts';
 import type { BeforeSceneRenderedDelegate, DisposedDelegate, SceneRenderedDelegate } from '@reveal/utilities';
-import { CustomObject, DeferredPromise } from '@reveal/utilities';
+import { CustomObject, DeferredPromise, EventTrigger } from '@reveal/utilities';
 import { mockClientAuthentication, autoMockWebGLRenderer } from '../../../../../test-utilities';
 import type { DataSourceType } from '@reveal/data-providers';
-import type { DefaultImage360Collection, Image360ClusterIntersectionData, Image360Entity } from '@reveal/360-images';
+import type {
+  DefaultImage360Collection,
+  Image360ClusterIntersectionData,
+  Image360Entity,
+  Image360RevisionEntity
+} from '@reveal/360-images';
+import { Image360Facade } from '@reveal/360-images';
 
 import type { Mock as VitestMock, MockInstance } from 'vitest';
 import { vi } from 'vitest';
@@ -467,6 +473,85 @@ describe('Cognite3DViewer', () => {
     expect(result).toEqual({ type: 'image360Cluster', ...mockClusterData });
 
     spyIntersectClusters.mockRestore();
+  });
+
+  test('applies the configured 360 drag mode on first entry and allows changing it while inside', async () => {
+    const revision = new Mock<Image360RevisionEntity<DataSourceType>>()
+      .setup(r => r.applyFullResolutionTextures())
+      .returns(Promise.resolve())
+      .object();
+    const icon = new Mock<Image360Entity<DataSourceType>['icon']>()
+      .setup(i => i.setVisible(false))
+      .returns(undefined)
+      .object();
+    const entity = new Mock<Image360Entity<DataSourceType>>()
+      .setup(e => e.setActiveRevision(revision))
+      .returns(undefined)
+      .setup(e => e.activateAnnotations())
+      .returns(undefined)
+      .setup(e => e.icon)
+      .returns(icon)
+      .setup(e => e.image360Visualization)
+      .returns(new Mock<Image360Entity<DataSourceType>['image360Visualization']>().object())
+      .setup(e => e.transform)
+      .returns(new Matrix4())
+      .object();
+    const collection = new Mock<DefaultImage360Collection<DataSourceType>>()
+      .setup(c => c.events)
+      .returns({ image360Entered: new EventTrigger(), image360Exited: new EventTrigger() })
+      .object();
+    vi.spyOn(Image360Facade.prototype, 'preload').mockResolvedValue(undefined);
+    vi.spyOn(Image360Facade.prototype, 'getCollectionContainingEntity').mockReturnValue(collection);
+
+    const domElement = document.body.appendChild(document.createElement('div'));
+    const viewer = new Cognite3DViewer<DataSourceType>({
+      sdk,
+      renderer,
+      domElement,
+      _sectorCuller,
+      logMetrics: false,
+      image360DragMode: 'dragImage'
+    });
+    try {
+      viewer.canvas.style.visibility = 'visible';
+      viewer.canvas.style.display = 'block';
+      expect(viewer.getImage360DragMode()).toBe('dragImage');
+
+      viewer.cameraManager.setCameraState({ position: new Vector3(0, 0, 10), target: new Vector3() });
+      const entering = viewer.enter360Image(entity, revision);
+      await vi.advanceTimersByTimeAsync(2000);
+      await entering;
+
+      const camera = viewer.cameraManager.getCamera();
+      const forward = new Vector3();
+      const initialDirectionX = camera.getWorldDirection(forward).x;
+      viewer.domElement.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, clientX: 100 }));
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 90 }));
+      const dragImageDirectionX = camera.getWorldDirection(forward).x;
+      expect(dragImageDirectionX).toBeGreaterThan(initialDirectionX);
+
+      viewer.setImage360DragMode('rotateCamera');
+      expect(viewer.getImage360DragMode()).toBe('rotateCamera');
+      window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 80 }));
+      expect(camera.getWorldDirection(forward).x).toBeLessThan(dragImageDirectionX);
+    } finally {
+      viewer.dispose();
+      viewer.canvas.style.removeProperty('visibility');
+      viewer.canvas.style.removeProperty('display');
+      domElement.remove();
+    }
+  });
+
+  test('throws when getting or setting the 360 drag mode without a CDF connection', () => {
+    const viewer = new Cognite3DViewer({ sdk, renderer, _localModels: true, _sectorCuller, logMetrics: false });
+    try {
+      expect(() => viewer.getImage360DragMode()).toThrow('only supported when connecting to Cognite Data Fusion');
+      expect(() => viewer.setImage360DragMode('dragImage')).toThrow(
+        'only supported when connecting to Cognite Data Fusion'
+      );
+    } finally {
+      viewer.dispose();
+    }
   });
 
   describe('htmlClusterOptions', () => {
