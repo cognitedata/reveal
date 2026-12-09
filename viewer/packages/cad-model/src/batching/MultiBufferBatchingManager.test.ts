@@ -393,17 +393,17 @@ describe(MultiBufferBatchingManager.name, () => {
 });
 
 // How the proxies behave is tested in CompactProxyManager.test.ts. These tests cover that the batching
-// manager tells the compact proxy manager about the instances it adds and removes.
+// manager tells the compact proxy manager about its instances, and hides a batch drawn by its proxy.
 describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
   let geometryGroup: Group;
   let manager: MultiBufferBatchingManager;
   let styledIndexSets: StyledTreeIndexSets;
-  let onCompactProxiesRebuilt: () => void;
+  let onNeedsRedraw: () => void;
   let visibleVersion: number;
 
   beforeEach(() => {
     vi.useFakeTimers();
-    onCompactProxiesRebuilt = vi.fn();
+    onNeedsRedraw = vi.fn();
     visibleVersion = 0;
     geometryGroup = new Group();
     styledIndexSets = {
@@ -420,7 +420,7 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
       {
         initialBufferSize: 1024,
         numberOfInstanceBatches: 1,
-        compactProxyHooks: { onDeferredRebuild: onCompactProxiesRebuilt, getVisibleNodesVersion: () => visibleVersion }
+        callbacks: { onNeedsRedraw, getVisibleNodesVersion: () => visibleVersion }
       }
     );
   });
@@ -452,12 +452,47 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
 
   test('updateCompactProxies() draws only visible instances through a proxy', () => {
     manager.batchGeometries([createGeometry([1, 2, 3, 4, 5])], 1);
+    expect(batchMesh().visible).toBe(true);
 
     manager.updateCompactProxies();
 
     expect(proxyTreeIndices()).toEqual([2]);
-    expect(requireProxyMesh().layers.mask).not.toBe(0);
-    expect(batchMesh().layers.mask).toBe(0);
+    expect(batchMesh().visible).toBe(false);
+  });
+
+  test('a batch drawn by its proxy keeps its render layers, which the proxy shares', () => {
+    manager.batchGeometries([createGeometry([1, 2, 3, 4, 5])], 1);
+    const layerMask = batchMesh().layers.mask;
+
+    manager.updateCompactProxies();
+
+    expect(layerMask).not.toBe(0);
+    expect(batchMesh().layers.mask).toBe(layerMask);
+    expect(requireProxyMesh().layers.mask).toBe(layerMask);
+  });
+
+  test('adding a sector does not check the instances already in the batch for render layers', () => {
+    manager.batchGeometries([createGeometry([1, 2, 3, 4, 5])], 1);
+    const intersectionSpy = vi.spyOn(styledIndexSets.visible, 'hasIntersectionWithMap');
+
+    manager.batchGeometries([createGeometry([6, 7])], 2);
+
+    expect(intersectionSpy).toHaveBeenCalledExactlyOnceWith(
+      new Map([
+        [6, 1],
+        [7, 1]
+      ])
+    );
+  });
+
+  test('adding a sector with only hidden instances keeps the batch drawn by its proxy', () => {
+    manager.batchGeometries([createGeometry([1, 2, 3, 4, 5])], 1);
+    manager.updateCompactProxies();
+
+    manager.batchGeometries([createGeometry([6, 7, 8])], 2);
+
+    expect(batchMesh().visible).toBe(false);
+    expect(proxyTreeIndices()).toEqual([2]);
   });
 
   test('adding a sector with visible instances draws the batch mesh until the proxy is rebuilt', () => {
@@ -467,12 +502,13 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
     manager.batchGeometries([createGeometry([2, 9, 10, 11])], 2);
     manager.batchGeometries([createGeometry([12, 13])], 3);
 
-    expect(batchMesh().layers.mask).not.toBe(0);
+    expect(batchMesh().visible).toBe(true);
+    expect(requireProxyMesh().layers.mask).toBe(0);
 
     vi.advanceTimersByTime(200);
 
     expect(proxyTreeIndices()).toEqual([2, 2]);
-    expect(batchMesh().layers.mask).toBe(0);
+    expect(batchMesh().visible).toBe(false);
   });
 
   test('a sector that makes the batch buffer grow is drawn through the proxy as well', () => {
@@ -485,7 +521,7 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
 
     expect(batchMesh().geometry.getAttribute('a_treeIndex').array.byteLength).toBeGreaterThan(bufferSizeBefore);
     expect(proxyTreeIndices()).toEqual([2, 2]);
-    expect(batchMesh().layers.mask).toBe(0);
+    expect(batchMesh().visible).toBe(false);
   });
 
   test('removing the sector holding visible instances rebuilds the proxy', () => {
@@ -497,6 +533,7 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
     vi.advanceTimersByTime(200);
 
     expect(proxyMesh()).toBeUndefined();
+    expect(batchMesh().visible).toBe(true);
     expect(batchMesh().layers.mask).toBe(0);
   });
 
@@ -507,22 +544,11 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
 
     manager.removeSectorBatches(2);
 
-    expect(onCompactProxiesRebuilt).not.toHaveBeenCalled();
+    expect(onNeedsRedraw).not.toHaveBeenCalled();
 
     vi.advanceTimersByTime(200);
 
-    expect(onCompactProxiesRebuilt).toHaveBeenCalledTimes(1);
-  });
-
-  test('updateCompactProxies() does not recompute batch layers when told they are current', () => {
-    manager.batchGeometries([createGeometry([1, 2, 3, 4, 5])], 1);
-    const intersectionSpy = vi.spyOn(styledIndexSets.visible, 'hasIntersectionWithMap');
-
-    manager.updateCompactProxies({ batchLayersAreCurrent: true });
-
-    expect(intersectionSpy).not.toHaveBeenCalled();
-    expect(proxyTreeIndices()).toEqual([2]);
-    expect(batchMesh().layers.mask).toBe(0);
+    expect(onNeedsRedraw).toHaveBeenCalledTimes(1);
   });
 
   test('removing many sectors in one pass defers the proxy rebuild to a single update', () => {
@@ -535,16 +561,17 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
       manager.removeSectorBatches(sectorId);
     }
 
-    // Not rebuilt yet: the proxy still holds the visible instance of every sector
-    expect(onCompactProxiesRebuilt).not.toHaveBeenCalled();
+    // Not rebuilt yet, so the batch is drawn by its own mesh
+    expect(onNeedsRedraw).not.toHaveBeenCalled();
     expect(requireProxyMesh().count).toBe(20);
-    expect(requireProxyMesh().layers.mask).not.toBe(0);
+    expect(batchMesh().visible).toBe(true);
 
     vi.advanceTimersByTime(200);
 
-    expect(onCompactProxiesRebuilt).toHaveBeenCalledTimes(1);
+    expect(onNeedsRedraw).toHaveBeenCalledTimes(1);
     expect(requireProxyMesh().count).toBe(1);
     expect(batchMesh().count).toBe(2);
+    expect(batchMesh().visible).toBe(false);
   });
 
   test('dispose() removes proxies, releases their geometry and cancels a pending rebuild', () => {
@@ -561,15 +588,8 @@ describe(`${MultiBufferBatchingManager.name} compact proxies`, () => {
 
     expect(geometryGroup.children).toHaveLength(0);
     expect(disposeSpy).toHaveBeenCalledTimes(1);
-    expect(onCompactProxiesRebuilt).not.toHaveBeenCalled();
+    expect(onNeedsRedraw).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
-  });
-
-  test('a newly filled batch mesh is never in the default render layer', () => {
-    manager.batchGeometries([createGeometry([1, 2, 3, 4, 5])], 1);
-
-    expect(batchMesh().layers.isEnabled(0)).toBe(false);
-    expect(batchMesh().layers.mask).not.toBe(0);
   });
 
   function createGeometry(treeIndices: number[]) {

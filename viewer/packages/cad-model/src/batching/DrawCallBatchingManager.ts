@@ -8,11 +8,8 @@ export interface DrawCallBatchingManager {
   batchGeometries(geometryBatchingQueue: ParsedGeometry[], sectorId: number): void;
   removeSectorBatches(sectorId: number): void;
   /**
-   * Rebuilds the compact proxies of all batches. Must be called after node styling has changed.
-   * @param options Rebuild options.
-   * @param options.batchLayersAreCurrent Set when the render layers of the batch meshes have just been recomputed,
-   * to avoid computing them a second time.
+   * Must be called after node styling has changed and the render layers of the batch meshes are updated.
    */
-  updateCompactProxies(options?: { batchLayersAreCurrent?: boolean }): void;
+  updateCompactProxies(): void;
   dispose(): void;
 }

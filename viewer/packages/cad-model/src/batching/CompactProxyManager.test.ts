@@ -39,7 +39,7 @@ describe(CompactProxyManager.name, () => {
     };
     onDeferredRebuild = vi.fn();
     visibleNodesVersion = 0;
-    manager = new CompactProxyManager(batchGroup, styledTreeIndexSets, {
+    manager = new CompactProxyManager(batchGroup, styledTreeIndexSets.visible, {
       onDeferredRebuild,
       getVisibleNodesVersion: () => visibleNodesVersion
     });
@@ -65,6 +65,7 @@ describe(CompactProxyManager.name, () => {
 
   function addInstances(treeIndices: number[]): AddedBatchInstances {
     const instances = addBatchInstances(batchBuffer, treeIndices);
+    setModelRenderLayers(batchBuffer.mesh, styledTreeIndexSets);
     manager.onInstancesAdded(batchBuffer, batchBuffer.buffer.getRangeForBatchId(instances.batchId));
     return instances;
   }
@@ -72,6 +73,7 @@ describe(CompactProxyManager.name, () => {
   function removeInstances(instances: AddedBatchInstances): void {
     manager.onBeforeInstancesRemoved(batchBuffer, batchBuffer.buffer.getRangeForBatchId(instances.batchId));
     removeBatchInstances(batchBuffer, instances);
+    setModelRenderLayers(batchBuffer.mesh, styledTreeIndexSets);
   }
 
   function setVisibleTreeIndices(treeIndices: number[]): void {
@@ -80,146 +82,156 @@ describe(CompactProxyManager.name, () => {
     visibleNodesVersion++;
   }
 
+  function updateAfterStylingChange(): void {
+    setModelRenderLayers(batchBuffer.mesh, styledTreeIndexSets);
+    manager.update([batchBuffer]);
+  }
+
   describe('update()', () => {
-    test('draws a batch where at most half of the instances are visible through a proxy', () => {
+    test('activates a proxy for a batch where at most half of the instances are visible', () => {
       setVisibleTreeIndices([2, 4]);
       addInstances([1, 2, 3, 4]);
 
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
+      expect(manager.isProxyActive(batchBuffer)).toBe(true);
       expect(getInstanceTreeIndices(requireProxyMesh())).toEqual([2, 4]);
       expect(requireProxyMesh().layers.isEnabled(RenderLayer.Back)).toBe(true);
-      expect(batchBuffer.mesh.layers.mask).toBe(0);
+      expect(requireProxyMesh().layers.mask).toBe(batchBuffer.mesh.layers.mask);
     });
 
-    test('draws a batch where more than half of the instances are visible by its own mesh', () => {
+    test('does not change the batch mesh', () => {
+      addInstances([1, 2, 3, 4, 5]);
+      const { visible, count } = batchBuffer.mesh;
+      const layerMask = batchBuffer.mesh.layers.mask;
+
+      manager.update([batchBuffer]);
+
+      expect(manager.isProxyActive(batchBuffer)).toBe(true);
+      expect(batchBuffer.mesh.layers.mask).toBe(layerMask);
+      expect(batchBuffer.mesh.visible).toBe(visible);
+      expect(batchBuffer.mesh.count).toBe(count);
+    });
+
+    test('makes no proxy for a batch where more than half of the instances are visible', () => {
       setVisibleTreeIndices([2, 3, 4]);
       addInstances([1, 2, 3, 4]);
 
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
+      expect(manager.isProxyActive(batchBuffer)).toBe(false);
       expect(getProxyMesh()).toBeUndefined();
-      expect(batchBuffer.mesh.layers.isEnabled(RenderLayer.Back)).toBe(true);
     });
 
-    test('draws nothing for a batch without visible instances', () => {
+    test('makes no proxy for a batch without visible instances', () => {
       addInstances([1, 3, 4, 5]);
 
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
+      expect(manager.isProxyActive(batchBuffer)).toBe(false);
       expect(getProxyMesh()).toBeUndefined();
-      expect(batchBuffer.mesh.layers.mask).toBe(0);
     });
 
     test('rebuilds the proxy when the visible nodes have changed', () => {
       addInstances([1, 2, 3, 4, 5]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
       setVisibleTreeIndices([2, 3]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
       expect(getInstanceTreeIndices(requireProxyMesh())).toEqual([2, 3]);
-      expect(batchBuffer.mesh.layers.mask).toBe(0);
+      expect(manager.isProxyActive(batchBuffer)).toBe(true);
     });
 
     test('removes the proxy and disposes its geometry when no instance is visible anymore', () => {
       addInstances([1, 2, 3, 4, 5]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
       const disposeProxyGeometry = vi.spyOn(requireProxyMesh().geometry, 'dispose');
 
       setVisibleTreeIndices([]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
       expect(getProxyMesh()).toBeUndefined();
       expect(disposeProxyGeometry).toHaveBeenCalledTimes(1);
-      expect(batchBuffer.mesh.layers.mask).toBe(0);
+      expect(manager.isProxyActive(batchBuffer)).toBe(false);
     });
 
     test('does not upload the proxy again when the visible nodes are unchanged', () => {
       addInstances([1, 2, 3, 4, 5]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
       const proxyMesh = requireProxyMesh();
       const treeIndices = proxyMesh.geometry.getAttribute('a_treeIndex');
       assert(treeIndices instanceof InterleavedBufferAttribute);
       const uploadVersion = treeIndices.data.version;
 
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
       expect(requireProxyMesh()).toBe(proxyMesh);
       expect(treeIndices.data.version).toBe(uploadVersion);
-      expect(batchBuffer.mesh.layers.mask).toBe(0);
+      expect(manager.isProxyActive(batchBuffer)).toBe(true);
     });
 
-    test('moves the proxy to the new render layers when only the styling of visible nodes has changed', () => {
+    test('gives the proxy the render layers of its batch when only the styling of visible nodes has changed', () => {
       addInstances([1, 2, 3, 4, 5]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
       expect(requireProxyMesh().layers.isEnabled(RenderLayer.Ghost)).toBe(false);
 
       styledTreeIndexSets.ghost.add(2);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
+      expect(requireProxyMesh().layers.mask).toBe(batchBuffer.mesh.layers.mask);
       expect(requireProxyMesh().layers.isEnabled(RenderLayer.Ghost)).toBe(true);
-      expect(batchBuffer.mesh.layers.mask).toBe(0);
-    });
-
-    test('does not recompute the layers of the batch mesh when told they are current', () => {
-      addInstances([1, 2, 3, 4, 5]);
-      setModelRenderLayers(batchBuffer.mesh, styledTreeIndexSets);
-      const intersectionSpy = vi.spyOn(styledTreeIndexSets.visible, 'hasIntersectionWithMap');
-
-      manager.update([batchBuffer], { batchLayersAreCurrent: true });
-
-      expect(intersectionSpy).not.toHaveBeenCalled();
-      expect(getInstanceTreeIndices(requireProxyMesh())).toEqual([2]);
-      expect(batchBuffer.mesh.layers.mask).toBe(0);
     });
 
     test('rebuilds a batch with a pending rebuild, also when the visible nodes are unchanged', () => {
       addInstances([1, 2, 3, 4, 5]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
       addInstances([2, 9, 10, 11]);
 
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
       expect(getInstanceTreeIndices(requireProxyMesh())).toEqual([2, 2]);
-      expect(batchBuffer.mesh.layers.mask).toBe(0);
+      expect(manager.isProxyActive(batchBuffer)).toBe(true);
       expect(vi.getTimerCount()).toBe(0);
     });
   });
 
   describe('onInstancesAdded()', () => {
-    test('draws added visible instances by the batch mesh right away', () => {
+    test('makes no proxy right away', () => {
       addInstances([1, 2, 3, 4, 5]);
 
-      expect(batchBuffer.mesh.layers.isEnabled(RenderLayer.Back)).toBe(true);
+      expect(manager.isProxyActive(batchBuffer)).toBe(false);
       expect(getProxyMesh()).toBeUndefined();
     });
 
-    test('rebuilds the proxy after a delay when visible instances were added', () => {
+    test('deactivates the proxy until it is rebuilt after a delay when visible instances were added', () => {
       addInstances([1, 2, 3, 4, 5]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
       addInstances([2, 9, 10, 11]);
 
-      expect(batchBuffer.mesh.layers.mask).not.toBe(0);
-      expect(getInstanceTreeIndices(requireProxyMesh())).toEqual([2]);
+      expect(manager.isProxyActive(batchBuffer)).toBe(false);
+      expect(requireProxyMesh().layers.mask).toBe(0);
 
       vi.advanceTimersByTime(REBUILD_DELAY_MS);
 
+      expect(manager.isProxyActive(batchBuffer)).toBe(true);
       expect(getInstanceTreeIndices(requireProxyMesh())).toEqual([2, 2]);
-      expect(batchBuffer.mesh.layers.mask).toBe(0);
+      expect(requireProxyMesh().layers.isEnabled(RenderLayer.Back)).toBe(true);
       expect(onDeferredRebuild).toHaveBeenCalledTimes(1);
     });
 
-    test('keeps the proxy as it is when only hidden instances were added', () => {
+    test('keeps the proxy active when only hidden instances were added', () => {
       addInstances([1, 2, 3, 4, 5]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
       addInstances([6, 7, 8]);
+
+      expect(manager.isProxyActive(batchBuffer)).toBe(true);
+
       vi.advanceTimersByTime(REBUILD_DELAY_MS);
 
       expect(getInstanceTreeIndices(requireProxyMesh())).toEqual([2]);
-      expect(batchBuffer.mesh.layers.mask).toBe(0);
       expect(onDeferredRebuild).not.toHaveBeenCalled();
     });
 
@@ -236,7 +248,7 @@ describe(CompactProxyManager.name, () => {
 
     test('classifies instances with the current visible nodes, also before update() is called', () => {
       addInstances([1, 2, 3, 4, 5]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
       styledTreeIndexSets.visible.add(9);
       visibleNodesVersion++;
@@ -248,28 +260,33 @@ describe(CompactProxyManager.name, () => {
   });
 
   describe('onBeforeInstancesRemoved()', () => {
-    test('rebuilds the proxy after a delay when visible instances are removed', () => {
+    test('deactivates the proxy until it is rebuilt after a delay when visible instances are removed', () => {
       addInstances([1, 2, 3, 4]);
       const removed = addInstances([2, 6, 7, 8]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
       removeInstances(removed);
 
-      expect(getInstanceTreeIndices(requireProxyMesh())).toEqual([2, 2]);
+      expect(manager.isProxyActive(batchBuffer)).toBe(false);
+      expect(requireProxyMesh().layers.mask).toBe(0);
       expect(onDeferredRebuild).not.toHaveBeenCalled();
 
       vi.advanceTimersByTime(REBUILD_DELAY_MS);
 
+      expect(manager.isProxyActive(batchBuffer)).toBe(true);
       expect(getInstanceTreeIndices(requireProxyMesh())).toEqual([2]);
       expect(onDeferredRebuild).toHaveBeenCalledTimes(1);
     });
 
-    test('keeps the proxy as it is when only hidden instances are removed', () => {
+    test('keeps the proxy active when only hidden instances are removed', () => {
       addInstances([1, 2, 3, 4, 5]);
       const removed = addInstances([6, 7, 8]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
       removeInstances(removed);
+
+      expect(manager.isProxyActive(batchBuffer)).toBe(true);
+
       vi.advanceTimersByTime(REBUILD_DELAY_MS);
 
       expect(getInstanceTreeIndices(requireProxyMesh())).toEqual([2]);
@@ -279,19 +296,19 @@ describe(CompactProxyManager.name, () => {
     test('removes the proxy when the last visible instances are removed', () => {
       addInstances([1, 3, 4, 5]);
       const removed = addInstances([2, 6, 7, 8]);
-      manager.update([batchBuffer]);
+      updateAfterStylingChange();
 
       removeInstances(removed);
       vi.advanceTimersByTime(REBUILD_DELAY_MS);
 
       expect(getProxyMesh()).toBeUndefined();
-      expect(batchBuffer.mesh.layers.mask).toBe(0);
+      expect(manager.isProxyActive(batchBuffer)).toBe(false);
     });
   });
 
   test('removeBatch() removes the proxy of the batch and its pending rebuild', () => {
     addInstances([1, 2, 3, 4, 5]);
-    manager.update([batchBuffer]);
+    updateAfterStylingChange();
     addInstances([2, 9, 10, 11]);
     const disposeProxyGeometry = vi.spyOn(requireProxyMesh().geometry, 'dispose');
 
@@ -300,11 +317,12 @@ describe(CompactProxyManager.name, () => {
 
     expect(getProxyMesh()).toBeUndefined();
     expect(disposeProxyGeometry).toHaveBeenCalledTimes(1);
+    expect(manager.isProxyActive(batchBuffer)).toBe(false);
   });
 
   test('dispose() removes all proxies and cancels pending rebuilds', () => {
     addInstances([1, 2, 3, 4, 5]);
-    manager.update([batchBuffer]);
+    updateAfterStylingChange();
     addInstances([2, 9, 10, 11]);
     const disposeProxyGeometry = vi.spyOn(requireProxyMesh().geometry, 'dispose');
 
@@ -318,12 +336,12 @@ describe(CompactProxyManager.name, () => {
   });
 
   test('without a visible nodes version, update() always rebuilds the proxies', () => {
-    manager = new CompactProxyManager(batchGroup, styledTreeIndexSets);
+    manager = new CompactProxyManager(batchGroup, styledTreeIndexSets.visible);
     addInstances([1, 2, 3, 4, 5]);
-    manager.update([batchBuffer]);
+    updateAfterStylingChange();
 
     styledTreeIndexSets.visible.add(3);
-    manager.update([batchBuffer]);
+    updateAfterStylingChange();
 
     expect(getInstanceTreeIndices(requireProxyMesh())).toEqual([2, 3]);
   });
