@@ -84,7 +84,7 @@
     "@types/random-seed": "^0.3.5",
     "@types/skmeans": "^0.11.7",
     "@types/stats": "^0.16.30",
-    "@types/three": "^0.186.0",
+    "@types/three": "^0.187.0",
     "@vitest/coverage-v8": "^5.0.0",
     "dat.gui": "^0.7.9",
     "eslint": "^10.5.0",
@@ -99,7 +99,7 @@
     "prettier": "^3.2.5",
     "shx": "^0.4.0",
     "stats.js": "^0.17.0",
-    "three": "0.186.1",
+    "three": "0.187.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.0.0",
     "unplugin-dts": "^1.0.2",
@@ -111,10 +111,10 @@
   },
   "peerDependencies": {
     "@cognite/sdk": "^10.0.0",
-    "three": "0.186.1"
+    "three": "0.187.0"
   },
   "files": [
     "dist"
   ],
-  "packageManager": "pnpm@12.26.0"
+  "packageManager": "pnpm@12.27.0"
 }
