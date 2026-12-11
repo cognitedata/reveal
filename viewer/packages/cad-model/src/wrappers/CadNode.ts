@@ -99,7 +99,15 @@ export class CadNode extends Object3D<Object3DEventMap & { update: undefined }> 
       this._batchedGeometryMeshGroup,
       materials,
       this._styledTreeIndexSets,
-      this.treeIndexToSectorsMap
+      this.treeIndexToSectorsMap,
+      {
+        callbacks: {
+          onNeedsRedraw: () => {
+            this._needsRedraw = true;
+          },
+          getVisibleNodesVersion: () => this._cadMaterial.nodeAppearanceTextureBuilder.visibleNodesVersion
+        }
+      }
     );
     this._rootSector = new RootSectorNode(model);
 
@@ -221,6 +229,9 @@ export class CadNode extends Object3D<Object3DEventMap & { update: undefined }> 
 
   public setModelRenderLayers(root: Object3D = this): void {
     setModelRenderLayers(root, this._styledTreeIndexSets);
+    if (root === this) {
+      this._geometryBatchingManager?.updateCompactProxies();
+    }
   }
 
   get prioritizedAreas(): PrioritizedArea[] {
