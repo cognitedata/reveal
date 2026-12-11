@@ -28,6 +28,7 @@ export class StationaryCameraManager implements CameraManager {
   private readonly _minFOV: number;
   private readonly _stopEventTrigger: DebouncedCameraStopEventTrigger;
   private _isDragging = false;
+  private _isDragRotationInverted = false;
   private _pointerEventCache: Array<PointerEvent> = [];
   private readonly cameraManagerHelper = new CameraManagerHelper();
 
@@ -41,6 +42,11 @@ export class StationaryCameraManager implements CameraManager {
 
   getCamera(): PerspectiveCamera {
     return this._camera;
+  }
+
+  /** @internal */
+  setDragRotationInverted(inverted: boolean): void {
+    this._isDragRotationInverted = inverted;
   }
 
   get defaultFOV(): number {
@@ -215,8 +221,9 @@ export class StationaryCameraManager implements CameraManager {
 
     const euler = new Euler().setFromQuaternion(this._camera.quaternion, 'YXZ');
 
-    euler.x -= deltaY * sensitivityScaler * (this._camera.fov / this._defaultFOV);
-    euler.y -= deltaX * sensitivityScaler * (this._camera.fov / this._defaultFOV);
+    const direction = this._isDragRotationInverted ? -1 : 1;
+    euler.x -= direction * deltaY * sensitivityScaler * (this._camera.fov / this._defaultFOV);
+    euler.y -= direction * deltaX * sensitivityScaler * (this._camera.fov / this._defaultFOV);
     euler.x = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, euler.x));
     this._camera.quaternion.setFromEuler(euler);
 

@@ -57,8 +57,14 @@ import type { CameraManager, ProxyCameraManager } from '@reveal/camera-manager';
 import { FlexibleCameraManager, isDefaultCameraManager, StationaryCameraManager } from '@reveal/camera-manager';
 import { MetricsLogger } from '@reveal/metrics';
 import { debounce } from 'lodash-es';
-import type { Image360WithCollection } from '../public/types';
+import type { Image360DragMode, Image360WithCollection } from '../public/types';
 import { moveCameraPositionAndTargetTo } from '@reveal/camera-manager/src/Flexible/moveCamera';
+
+type Image360ApiHelperOptions = {
+  hasEventListeners?: boolean;
+  dragMode?: Image360DragMode;
+  iconsOptions?: IconsOptions;
+};
 
 export class Image360ApiHelper<DataSourceT extends DataSourceType> {
   private readonly _image360Facade: Image360Facade<DataSourceT>;
@@ -90,6 +96,7 @@ export class Image360ApiHelper<DataSourceT extends DataSourceType> {
   );
 
   private readonly _activeCameraManager: ProxyCameraManager;
+  private _image360DragMode: Image360DragMode;
   private readonly _stationaryCameraManager: StationaryCameraManager | undefined;
   private readonly _onBeforeSceneRenderedEvent: EventTrigger<BeforeSceneRenderedDelegate>;
   private _cachedCameraManager: CameraManager | undefined;
@@ -147,6 +154,15 @@ export class Image360ApiHelper<DataSourceT extends DataSourceType> {
   private readonly _lastHoverCheckProjectionMatrix = new Matrix4();
   private _hoverCheckCameraStateInitialized = false;
 
+  public getImage360DragMode(): Image360DragMode {
+    return this._image360DragMode;
+  }
+
+  public setImage360DragMode(mode: Image360DragMode): void {
+    this._image360DragMode = mode;
+    this.applyImage360DragMode();
+  }
+
   private readonly updateHoverStateOnRenderHandler = () => {
     const lastOffset = this._interactionState.lastMousePosition;
     if (lastOffset === undefined) {
@@ -182,12 +198,13 @@ export class Image360ApiHelper<DataSourceT extends DataSourceType> {
     activeCameraManager: ProxyCameraManager,
     inputHandler: InputHandler,
     onBeforeSceneRendered: EventTrigger<BeforeSceneRenderedDelegate>,
-    hasEventListeners?: boolean,
-    iconsOptions?: IconsOptions,
+    options?: Image360ApiHelperOptions,
     image360Facade?: Image360Facade<DataSourceT>
   ) {
-    this._hasEventListeners = hasEventListeners ?? true;
+    const iconsOptions = options?.iconsOptions;
+    this._hasEventListeners = options?.hasEventListeners ?? true;
     this._enableFloorIcons = iconsOptions?.enableFloorIcons ?? false;
+    this._image360DragMode = options?.dragMode ?? 'rotateCamera';
     const image360EventDescriptorProvider = new Cdf360EventDescriptorProvider(cogniteClient);
     const image360DataModelsDescriptorProvider = new Cdf360DataModelsDescriptorProvider(cogniteClient);
     const image360CdmDescriptorProvider = new Cdf360CdmDescriptorProvider(cogniteClient);
@@ -599,15 +616,24 @@ export class Image360ApiHelper<DataSourceT extends DataSourceType> {
   }
 
   private setStationaryCameraManager() {
+    this.applyImage360DragMode();
     const flexibleCameraManager = FlexibleCameraManager.as(this._activeCameraManager.innerCameraManager);
     if (flexibleCameraManager) {
       flexibleCameraManager.controls.isStationary = true;
-    } else if (this._stationaryCameraManager) {
-      if (this._activeCameraManager.innerCameraManager !== this._stationaryCameraManager) {
-        this._cachedCameraManager = this._activeCameraManager.innerCameraManager;
-        this._activeCameraManager.setActiveCameraManager(this._stationaryCameraManager);
-      }
+    } else if (
+      this._stationaryCameraManager &&
+      this._activeCameraManager.innerCameraManager !== this._stationaryCameraManager
+    ) {
+      this._cachedCameraManager = this._activeCameraManager.innerCameraManager;
+      this._activeCameraManager.setActiveCameraManager(this._stationaryCameraManager);
     }
+  }
+
+  private applyImage360DragMode(): void {
+    const inverted = this._image360DragMode === 'dragImage';
+    const flexibleCameraManager = FlexibleCameraManager.as(this._activeCameraManager.innerCameraManager);
+    flexibleCameraManager?.controls.setStationaryRotationInverted(inverted);
+    this._stationaryCameraManager?.setDragRotationInverted(inverted);
   }
 
   public exit360Image(): boolean {

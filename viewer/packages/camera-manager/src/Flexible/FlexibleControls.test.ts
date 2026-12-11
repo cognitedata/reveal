@@ -28,6 +28,22 @@ describe(FlexibleControls.name, () => {
   });
 
   describe('onPointerDrag', () => {
+    it.each([
+      { inverted: false, expectedDirection: -1 },
+      { inverted: true, expectedDirection: 1 }
+    ])('applies stationary drag direction (inverted: $inverted)', async ({ inverted, expectedDirection }) => {
+      controls.setPositionAndDirection(new Vector3(), new Vector3(0, 0, -1));
+      controls.isStationary = true;
+      controls.setStationaryRotationInverted(inverted);
+
+      const startTheta = controls.cameraVector.end.theta;
+      await controls.onPointerDown(makeMouseEvent(400, 300), true);
+      await controls.onPointerDrag(makeMouseEvent(410, 310), true);
+
+      expect(Math.sign(controls.cameraVector.end.theta - startTheta)).toBe(expectedDirection);
+      expect(Math.sign(controls.cameraVector.end.phi - Math.PI / 2)).toBe(inverted ? -1 : 1);
+    });
+
     it('does not throw when onPointerUp fires while async pan pick is in flight', async () => {
       let resolveInitialize!: () => void;
       vi.spyOn(FlexibleControlsTranslator.prototype, 'initialize').mockImplementation(async () => {
