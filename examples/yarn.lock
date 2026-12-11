@@ -6,11 +6,11 @@ __metadata:
   cacheKey: 10
 
 "@azure/msal-browser@npm:^5.0.0":
-  version: 5.31.0
-  resolution: "@azure/msal-browser@npm:5.31.0"
+  version: 5.31.1
+  resolution: "@azure/msal-browser@npm:5.31.1"
   dependencies:
     "@azure/msal-common": "npm:16.18.0"
-  checksum: 10/7b2dbfc5b13d81b4ee67660d6e2aa79f4b2c0730596f6fce5f39bd1c31f4902afbfccff55dd47e4c5c13422f91dfc9bc9b71819195b96ff85981330393c02c1c
+  checksum: 10/af7207666fbb8a606cc51c5ba3651895b5923698600eebfce819bae0ca20972439504e14d06213041cf0daa68996f29cd3057671ae3c4cea56caa4e6519e66aa
   languageName: node
   linkType: hard
 
@@ -711,7 +711,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/express-serve-static-core@npm:*, @types/express-serve-static-core@npm:^5.0.0, @types/express-serve-static-core@npm:^5.1.1":
+"@types/express-serve-static-core@npm:*, @types/express-serve-static-core@npm:^5.0.0, @types/express-serve-static-core@npm:^5.1.3":
   version: 5.1.3
   resolution: "@types/express-serve-static-core@npm:5.1.3"
   dependencies:
@@ -880,7 +880,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/ws@npm:^8.18.1":
+"@types/ws@npm:^8.18.2":
   version: 8.18.2
   resolution: "@types/ws@npm:8.18.2"
   dependencies:
@@ -1224,7 +1224,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"bonjour-service@npm:^1.3.0":
+"bonjour-service@npm:^1.4.4":
   version: 1.4.4
   resolution: "bonjour-service@npm:1.4.4"
   dependencies:
@@ -1448,7 +1448,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"compression@npm:^1.8.1":
+"compression@npm:^1.8.2":
   version: 1.8.2
   resolution: "compression@npm:1.8.2"
   dependencies:
@@ -1868,7 +1868,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"express@npm:^5.2.1":
+"express@npm:^5.3.0":
   version: 5.3.0
   resolution: "express@npm:5.3.0"
   dependencies:
@@ -2051,7 +2051,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"graceful-fs@npm:^4.1.2, graceful-fs@npm:^4.2.11, graceful-fs@npm:^4.2.4":
+"graceful-fs@npm:^4.1.2, graceful-fs@npm:^4.2.11, graceful-fs@npm:^4.2.12, graceful-fs@npm:^4.2.4":
   version: 4.2.12
   resolution: "graceful-fs@npm:4.2.12"
   checksum: 10/80fdd8384a2bbc94cc32dca8b7fdf011c6bc11bb96c296c8329a3c3515010956921c5080c4bd2f1a1becdf7655e5fcc691afc63ebb0c1d3da5d6afe4a17d471f
@@ -2176,7 +2176,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"http-proxy-middleware@npm:^4.1.1":
+"http-proxy-middleware@npm:^4.2.2":
   version: 4.2.2
   resolution: "http-proxy-middleware@npm:4.2.2"
   dependencies:
@@ -2249,7 +2249,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ipaddr.js@npm:^2.3.0":
+"ipaddr.js@npm:^2.5.0":
   version: 2.5.0
   resolution: "ipaddr.js@npm:2.5.0"
   checksum: 10/fa742655845845e38c3b6883c9bd9ff1d1619c73fe1d2ae97d96687daf3b8775394059135d9a91492c3f84019054ad876a9f73c43d2ecbe892aeb4b7ffb414f0
@@ -2299,7 +2299,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"is-network-error@npm:^1.3.0":
+"is-network-error@npm:^1.3.2":
   version: 1.3.2
   resolution: "is-network-error@npm:1.3.2"
   checksum: 10/6d5c0663f476acf7fd5894b5bdce14284aec6b595ad34484d430249b736372e46c345249fd1688bddb2c1380d72c28741838926d1d078264e37e779e970f9d93
@@ -2391,7 +2391,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"launch-editor@npm:^2.14.1":
+"launch-editor@npm:^2.14.2":
   version: 2.14.2
   resolution: "launch-editor@npm:2.14.2"
   dependencies:
@@ -2726,7 +2726,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"open@npm:^11.0.0":
+"open@npm:^11.0.4":
   version: 11.0.4
   resolution: "open@npm:11.0.4"
   dependencies:
@@ -2740,12 +2740,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"p-retry@npm:^8.0.0":
-  version: 8.0.1
-  resolution: "p-retry@npm:8.0.1"
+"p-retry@npm:^9.0.0":
+  version: 9.0.0
+  resolution: "p-retry@npm:9.0.0"
   dependencies:
-    is-network-error: "npm:^1.3.0"
-  checksum: 10/2134597266a134d1bcdaec7e605e605c89fe8fb6a8fd913b1102838fea6b1112320fcab327cfb83a58354baaf483057f6561f48245748098bb3cf462276f8e83
+    is-network-error: "npm:^1.3.2"
+  checksum: 10/3acddd7e03871498367793f5e73a020a2095df84058162450a42ea9cca8aed8e7ec55924564722b05da1fa2df11e6e19f57a5a1350d91537cee41d84ecc580e9
   languageName: node
   linkType: hard
 
@@ -3095,7 +3095,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"schema-utils@npm:^4.3.3, schema-utils@npm:^4.8.2, schema-utils@npm:^4.8.5, schema-utils@npm:^4.8.6":
+"schema-utils@npm:^4.8.2, schema-utils@npm:^4.8.5, schema-utils@npm:^4.8.6":
   version: 4.8.6
   resolution: "schema-utils@npm:4.8.6"
   dependencies:
@@ -3430,7 +3430,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tinyglobby@npm:^0.2.15":
+"tinyglobby@npm:^0.2.17":
   version: 0.2.17
   resolution: "tinyglobby@npm:0.2.17"
   dependencies:
@@ -3619,8 +3619,8 @@ __metadata:
   linkType: hard
 
 "webpack-cli@npm:^7.0.0":
-  version: 7.3.1
-  resolution: "webpack-cli@npm:7.3.1"
+  version: 7.3.3
+  resolution: "webpack-cli@npm:7.3.3"
   dependencies:
     "@discoveryjs/json-ext": "npm:^1.1.0"
     commander: "npm:^14.0.3"
@@ -3629,7 +3629,7 @@ __metadata:
     rechoir: "npm:^1.0.0"
     webpack-merge: "npm:^6.0.1"
   peerDependencies:
-    "@bomb.sh/tab": ^0.0.22
+    "@bomb.sh/tab": ^0.0.22 || ^0.0.23
     js-yaml: ^4.0.0 || ^5.0.0
     json5: ^2.2.3
     toml: ^3.0.0 || ^4.0.0 || ^5.0.0
@@ -3651,13 +3651,13 @@ __metadata:
       optional: true
   bin:
     webpack-cli: bin/cli.js
-  checksum: 10/e3966b4e0f86e36ebba92e296529b1de07ac708d09015b3bfb9526b7db3c240ec30ceba1bc7809427b7ea3a707345b9deba077eee09a7ba7a7314b4c0ce8fdbb
+  checksum: 10/68cfd27e241501534197bb5a30df56514694c684d04318f425ed9e2ad5ceb458fb1ee935d985ee1c5527ca3522a99dc21786bda98b313183d87ec820b103e107
   languageName: node
   linkType: hard
 
-"webpack-dev-middleware@npm:^8.4.0":
-  version: 8.7.1
-  resolution: "webpack-dev-middleware@npm:8.7.1"
+"webpack-dev-middleware@npm:^8.7.3":
+  version: 8.7.4
+  resolution: "webpack-dev-middleware@npm:8.7.4"
   dependencies:
     memfs: "npm:^4.68.2"
     mime-db: "npm:^1.54.0"
@@ -3671,38 +3671,39 @@ __metadata:
   peerDependenciesMeta:
     webpack:
       optional: true
-  checksum: 10/e4c4ea0e2d42df5b8cb727d04a7fe9c1e96de56234f75d435e0729558682352a7871948a438b1be5c9ce91d460d922e6a31bc0193fbe7ec16cf3aaf695b2785b
+  checksum: 10/fc59ff8488d7807e67c21020ddb88242a94b1f0d35b12d9baa9871f2a918ea8a396e6a7bfe5ff687ab74b7f0a20124b458366f81ec537732b36846a8d4c6a82b
   languageName: node
   linkType: hard
 
 "webpack-dev-server@npm:^6.0.0":
-  version: 6.1.0
-  resolution: "webpack-dev-server@npm:6.1.0"
+  version: 6.2.1
+  resolution: "webpack-dev-server@npm:6.2.1"
   dependencies:
     "@types/bonjour": "npm:^3.5.13"
     "@types/connect-history-api-fallback": "npm:^1.5.4"
     "@types/express": "npm:^5.0.6"
-    "@types/express-serve-static-core": "npm:^5.1.1"
+    "@types/express-serve-static-core": "npm:^5.1.3"
     "@types/serve-index": "npm:^1.9.4"
     "@types/serve-static": "npm:^2.2.0"
-    "@types/ws": "npm:^8.18.1"
-    bonjour-service: "npm:^1.3.0"
+    "@types/ws": "npm:^8.18.2"
+    bonjour-service: "npm:^1.4.4"
     chokidar: "npm:^5.0.0"
-    compression: "npm:^1.8.1"
+    compression: "npm:^1.8.2"
     connect-history-api-fallback: "npm:^2.0.0"
-    express: "npm:^5.2.1"
-    graceful-fs: "npm:^4.2.11"
-    http-proxy-middleware: "npm:^4.1.1"
-    ipaddr.js: "npm:^2.3.0"
-    launch-editor: "npm:^2.14.1"
-    open: "npm:^11.0.0"
-    p-retry: "npm:^8.0.0"
-    schema-utils: "npm:^4.3.3"
+    express: "npm:^5.3.0"
+    graceful-fs: "npm:^4.2.12"
+    http-proxy-middleware: "npm:^4.2.2"
+    ipaddr.js: "npm:^2.5.0"
+    launch-editor: "npm:^2.14.2"
+    open: "npm:^11.0.4"
+    p-retry: "npm:^9.0.0"
+    parseurl: "npm:^1.3.3"
+    schema-utils: "npm:^4.8.6"
     selfsigned: "npm:^5.5.0"
     serve-index: "npm:^1.9.2"
-    tinyglobby: "npm:^0.2.15"
-    webpack-dev-middleware: "npm:^8.4.0"
-    ws: "npm:^8.20.0"
+    tinyglobby: "npm:^0.2.17"
+    webpack-dev-middleware: "npm:^8.7.3"
+    ws: "npm:^8.23.1"
   peerDependencies:
     webpack: ^5.101.0
   peerDependenciesMeta:
@@ -3712,7 +3713,7 @@ __metadata:
       optional: true
   bin:
     webpack-dev-server: bin/webpack-dev-server.js
-  checksum: 10/13cc709a6d279605cf4282607b2d535457967b1c1538011f8fb20103ad51bfdb75652ae3900fcaa0e4d68464179e98d33f7b8818d7f75fa8824d4f2ba5269dcb
+  checksum: 10/6432d4cc1e8324f3108608b44a06da89f9a81e68c69603f89315b01f491c4d297aa00e1617b0ccd574e662146ff2800917df4c8fdf3fbb24b1923b444465ab16
   languageName: node
   linkType: hard
 
@@ -3787,7 +3788,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ws@npm:^8.18.3, ws@npm:^8.20.0":
+"ws@npm:^8.18.3":
   version: 8.23.1
   resolution: "ws@npm:8.23.1"
   peerDependencies:
@@ -3799,6 +3800,21 @@ __metadata:
     utf-8-validate:
       optional: true
   checksum: 10/298cbfe36403a85d5bba2fc1dbf389c32d30b206450bfebd27ae3d2b3f137d5d67c35615e8cc027391ce7238669f0883bce32c8489c7c2f7fe724c38023d66c2
+  languageName: node
+  linkType: hard
+
+"ws@npm:^8.23.1":
+  version: 8.23.2
+  resolution: "ws@npm:8.23.2"
+  peerDependencies:
+    bufferutil: ^4.0.1
+    utf-8-validate: ">=5.0.2"
+  peerDependenciesMeta:
+    bufferutil:
+      optional: true
+    utf-8-validate:
+      optional: true
+  checksum: 10/e18478a4d09a1d8a273dd28ee71919ac7385ca9868bd82a34d804d43717362664ea9f62031f1b4d2e7d02713f73e90b6a72bab74e896b8519a193a24bc3d1c5a
   languageName: node
   linkType: hard
 
