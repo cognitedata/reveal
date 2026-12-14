@@ -163,6 +163,14 @@ export class Image360ApiHelper<DataSourceT extends DataSourceType> {
     this.applyImage360DragMode();
   }
 
+  public onCameraManagerChanged(): void {
+    if (this._interactionState.currentImage360Entered !== undefined) {
+      this.setStationaryCameraManager();
+    } else {
+      this.applyImage360DragMode();
+    }
+  }
+
   private readonly updateHoverStateOnRenderHandler = () => {
     const lastOffset = this._interactionState.lastMousePosition;
     if (lastOffset === undefined) {

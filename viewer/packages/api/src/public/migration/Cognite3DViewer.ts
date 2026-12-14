@@ -748,6 +748,7 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
    */
   setCameraManager(cameraManager: CameraManager): void {
     this._activeCameraManager.setActiveCameraManager(cameraManager);
+    this._image360ApiHelper?.onCameraManagerChanged();
     this.requestRedraw();
   }
 

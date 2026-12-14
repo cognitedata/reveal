@@ -8,6 +8,7 @@ import TWEEN from '@tweenjs/tween.js';
 import { CogniteClient } from '@cognite/sdk';
 import { CdfModelMetadataProvider, CdfModelDataProvider, File3dFormat } from '@reveal/data-providers';
 import type { SectorCuller } from '@reveal/cad-geometry-loaders';
+import { FlexibleCameraManager } from '@reveal/camera-manager';
 
 import { Cognite3DViewer } from './Cognite3DViewer';
 import { Image360ApiHelper } from '../../api-helpers/Image360ApiHelper';
@@ -534,6 +535,17 @@ describe('Cognite3DViewer', () => {
       expect(viewer.getImage360DragMode()).toBe('rotateCamera');
       window.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: 80 }));
       expect(camera.getWorldDirection(forward).x).toBeLessThan(dragImageDirectionX);
+
+      viewer.setImage360DragMode('dragImage');
+      const newCameraManager = new FlexibleCameraManager(viewer.domElement, async () => ({
+        intersection: null,
+        modelsBoundingBox: new Box3(),
+        pickedBoundingBox: undefined
+      }));
+      const setRotationInvertedSpy = vi.spyOn(newCameraManager.controls, 'setStationaryRotationInverted');
+      viewer.setCameraManager(newCameraManager);
+      expect(newCameraManager.controls.isStationary).toBe(true);
+      expect(setRotationInvertedSpy).toHaveBeenLastCalledWith(true);
     } finally {
       viewer.dispose();
       viewer.canvas.style.removeProperty('visibility');
