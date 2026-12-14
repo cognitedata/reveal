@@ -34,8 +34,8 @@ export type OnLoadingCallback = (itemsLoaded: number, itemsRequested: number, it
 
 /**
  * How dragging works inside a 360 image. When dragging left, `'rotateCamera'` turns the camera left,
- * while `'dragImage'` pulls the panorama left and turns the camera right. Keyboard arrow-key rotation
- * is unchanged by this option.
+ * while `'dragImage'` pulls the panorama left and turns the camera right. This only affects pointer
+ * dragging; keyboard rotation is unchanged.
  * @beta
  */
 export type Image360DragMode = 'rotateCamera' | 'dragImage';
