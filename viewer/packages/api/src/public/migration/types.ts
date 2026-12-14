@@ -33,6 +33,14 @@ import type { ClassicDataSourceType, DataSourceType, DMDataSourceType } from '@r
 export type OnLoadingCallback = (itemsLoaded: number, itemsRequested: number, itemsCulled: number) => void;
 
 /**
+ * How dragging works inside a 360 image. When dragging left, `'rotateCamera'` turns the camera left,
+ * while `'dragImage'` pulls the panorama left and turns the camera right. This only affects pointer
+ * dragging; keyboard rotation is unchanged.
+ * @beta
+ */
+export type Image360DragMode = 'rotateCamera' | 'dragImage';
+
+/**
  * Some parameters of WebGLRenderer initialized with {@link Cognite3DViewer}.
  */
 export type RenderParameters = {
@@ -265,6 +273,15 @@ export interface Cognite3DViewerOptions {
    * @default false
    */
   enableFloorIcons?: boolean;
+
+  /**
+   * Initial drag mode inside 360 images. Does not affect camera controls outside 360 images.
+   * Requires a connection to Cognite Data Fusion. The getter and setter for this mode throw when 360
+   * image support is unavailable.
+   * @default 'rotateCamera'
+   * @beta
+   */
+  image360DragMode?: Image360DragMode;
 }
 
 /**
