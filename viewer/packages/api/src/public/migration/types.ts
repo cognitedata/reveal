@@ -276,6 +276,8 @@ export interface Cognite3DViewerOptions {
 
   /**
    * Initial drag mode inside 360 images. Does not affect camera controls outside 360 images.
+   * Requires a connection to Cognite Data Fusion. The getter and setter for this mode throw when 360
+   * image support is unavailable.
    * @default 'rotateCamera'
    * @beta
    */
