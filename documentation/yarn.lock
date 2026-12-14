@@ -10406,12 +10406,12 @@ __metadata:
   linkType: hard
 
 "minimatch@npm:^11.0.0, minimatch@npm:^11.0.8":
-  version: 11.0.11
-  resolution: "minimatch@npm:11.0.11"
+  version: 11.0.13
+  resolution: "minimatch@npm:11.0.13"
   dependencies:
     "@isaacs/nonrecursive-glob-match": ^1.1.0
     brace-expansion: ^5.0.12
-  checksum: edd7944bbe35a3e88ecefe79ece2e91bc47763cd253ca6e4b5f82aecf4a07fecae358c616ac2e9935d2b2c12d08325b12dbeba33e3ea81548855a5c3a1159ca0
+  checksum: 254ce06890b6aa00aeeaefae088bfc257ef3b7ad61070c7f07344fdfce3297fa57ca8514b7469996cf393664a4bb0ef4215c2795ef634ebe6a7a9f82b2453eb3
   languageName: node
   linkType: hard
 
@@ -13699,9 +13699,9 @@ __metadata:
   linkType: hard
 
 "tar@npm:^8.0.2":
-  version: 8.1.5
-  resolution: "tar@npm:8.1.5"
-  checksum: fa5a983d5ffe4c2c2405d91ee6fb2709c93763c0886c094fd69f95eaa256cd833f583a2cc846c11e6373e83b62ad80f3ef593e544d9c3cce47d87243423c2724
+  version: 8.1.8
+  resolution: "tar@npm:8.1.8"
+  checksum: 576e1c708ee40559eb1b87b402136eeea61c8692d496b48bca3cb2e40b64b0dc31bbe486ebe5cbc9676f90b3d8ccb950da7b3fed040d968d38108a7dd7a698c4
   languageName: node
   linkType: hard
 
