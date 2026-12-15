@@ -37,7 +37,7 @@ __metadata:
     buffer: "npm:^6.0.3"
     css-loader: "npm:^7.0.0"
     dat.gui: "npm:^0.7.7"
-    dotenv-webpack: "npm:^9.0.0"
+    dotenv-webpack: "npm:^10.0.0"
     html-webpack-plugin: "npm:^5.5.0"
     lodash: "npm:^4.17.21"
     prettier: "npm:^3.0.0"
@@ -1732,30 +1732,32 @@ __metadata:
   languageName: node
   linkType: hard
 
-"dotenv-defaults@npm:^5.0.2":
-  version: 5.0.2
-  resolution: "dotenv-defaults@npm:5.0.2"
+"dotenv-defaults@npm:^7.0.0":
+  version: 7.0.0
+  resolution: "dotenv-defaults@npm:7.0.0"
   dependencies:
-    dotenv: "npm:^14.0.0"
-  checksum: 10/72bb863a2e239d09c539af05f9bc62d6fc8fbc51d9eca23829b1a063cf3129da01f6eb8438b320239c3b33e8be325ba8c9c5b8845bb3082e65c75340bdb6a209
+    dotenv: "npm:^18.0.10"
+  checksum: 10/59148872b7ac9a8491b32d3988bdc056f48f7c38733ad2397b5b2817c387d1a137bea5db0000fcc84c4099e26d20c01531278839ee89477e64711eec8806915a
   languageName: node
   linkType: hard
 
-"dotenv-webpack@npm:^9.0.0":
-  version: 9.0.0
-  resolution: "dotenv-webpack@npm:9.0.0"
+"dotenv-webpack@npm:^10.0.0":
+  version: 10.0.0
+  resolution: "dotenv-webpack@npm:10.0.0"
   dependencies:
-    dotenv-defaults: "npm:^5.0.2"
+    dotenv-defaults: "npm:^7.0.0"
   peerDependencies:
-    webpack: ^4 || ^5
-  checksum: 10/797ff7ff055b2b2bb7e386374024292c56482331564d7722e9061ca4afdbb2fee313a7747acce91e397bd4747e03fd10b761701019f9c6dc4043a8f5732e69a3
+    webpack: ^5
+  checksum: 10/31b770eb1268bb47da156b91fa86d3b0a4485510647ee9ab6a8ac83e480472fd5f71cbf87c81dfcdf2cb2f44fe4c026d22ade7b7f9c21a163391e59896d11eb9
   languageName: node
   linkType: hard
 
-"dotenv@npm:^14.0.0":
-  version: 14.3.2
-  resolution: "dotenv@npm:14.3.2"
-  checksum: 10/b735b395979a62a046bf3e853e747c6f7128c2c4629c5a1dc598171b7fac90e232d8fb93bee2636934de5b2f78b7de92ca668609911e9b33f3ce2c17e021d84e
+"dotenv@npm:^18.0.10":
+  version: 18.0.10
+  resolution: "dotenv@npm:18.0.10"
+  bin:
+    dotenv: dist/cli.cjs
+  checksum: 10/8db13d5c35b3d0635aa461f88029371d9b0d5adebe5d77abc4f81a87a1c1c69cd589dfd16eaac5cea3f868cff93cdef290f936acdacaab6151b307ca73f73633
   languageName: node
   linkType: hard
 
