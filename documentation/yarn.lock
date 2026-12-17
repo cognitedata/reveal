@@ -1713,7 +1713,7 @@ __metadata:
     react: 19.3.1
     react-dom: 19.3.1
     replace: 1.2.2
-    rimraf: 6.1.4
+    rimraf: 6.1.5
     styled-components: 6.7.0
     typedoc: 0.28.20
     typedoc-plugin-markdown: 4.14.1
@@ -7802,14 +7802,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"glob@npm:^14.0.3":
-  version: 14.0.8
-  resolution: "glob@npm:14.0.8"
+"glob@npm:^15.0.3":
+  version: 15.0.5
+  resolution: "glob@npm:15.0.5"
   dependencies:
-    minimatch: ^11.0.8
-    minipass: ^7.1.3
-    path-scurry: ^3.0.0
-  checksum: da850589e47bb9b7f8b4bac6e86b74db6aef1ef3ae2e889295141a7704c6e129dd1c4a823b82e9a70f0b253d9c120e6ad42324e1f79428043d88eedc8fd4b021
+    minimatch: ^11.0.13
+    path-scurry: ^4.1.2
+  checksum: 7983786a9d8dce5ad3d1ea7da77a52bd4e42bcdfa431547927f6b2feb2a02fbf46c83a6fd48db2080b0e570ce89c7a4293fe33e96e965b79a4046ea118dd6f8f
   languageName: node
   linkType: hard
 
@@ -9352,13 +9351,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"lru-cache@npm:^11.0.0":
-  version: 11.5.4
-  resolution: "lru-cache@npm:11.5.4"
-  checksum: 9027596c1668cc45bf59385006d727b8a00a2043f19e4c9950ae906ff2fa5145353cb251412bbb6d480deeb8ab52b6cbd697d34e1678a4631ba27e72ae16d9cd
-  languageName: node
-  linkType: hard
-
 "lru-cache@npm:^5.1.1":
   version: 5.1.1
   resolution: "lru-cache@npm:5.1.1"
@@ -10405,7 +10397,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"minimatch@npm:^11.0.0, minimatch@npm:^11.0.8":
+"minimatch@npm:^11.0.0, minimatch@npm:^11.0.13":
   version: 11.0.13
   resolution: "minimatch@npm:11.0.13"
   dependencies:
@@ -10465,13 +10457,6 @@ __metadata:
     uglify-js:
       optional: true
   checksum: 049c557f0a280a59d2f466a29097c0f2096ffc56ad0f8336bb21f6ad4c32389a4e5329868b1995be018a9a86502ea557c091e284a92195a49f66bd5a4e2a896a
-  languageName: node
-  linkType: hard
-
-"minipass@npm:^7.1.2, minipass@npm:^7.1.3":
-  version: 7.1.3
-  resolution: "minipass@npm:7.1.3"
-  checksum: 2ede17c0bf8fec499be3360fd07f0ec7666189e3907320a9b653f1530cf84af98928c5b12d80bfb75f321833bf2e97785b940540213ebdafe97a5f10327e664d
   languageName: node
   linkType: hard
 
@@ -11117,13 +11102,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"path-scurry@npm:^3.0.0":
-  version: 3.0.3
-  resolution: "path-scurry@npm:3.0.3"
-  dependencies:
-    lru-cache: ^11.0.0
-    minipass: ^7.1.2
-  checksum: 15e67929ce14f39dc0f30e9581e97f9506984707d293c03e1dc1be388f84eb903ecd5a0d5b5324df7267f5df56bc02936311386b6230ac1c9ddd22bcd28d8357
+"path-scurry@npm:^4.1.2":
+  version: 4.1.2
+  resolution: "path-scurry@npm:4.1.2"
+  checksum: 13bcc406215b4d30d257163efdfb43d2d27931821e507389ac1a3b65fa5828226531bd0db609b74bf4a7ee09945504d7f32a53ce2fad3fb357eede4f45c2422e
   languageName: node
   linkType: hard
 
@@ -12841,15 +12823,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"rimraf@npm:6.1.4":
-  version: 6.1.4
-  resolution: "rimraf@npm:6.1.4"
+"rimraf@npm:6.1.5":
+  version: 6.1.5
+  resolution: "rimraf@npm:6.1.5"
   dependencies:
-    glob: ^14.0.3
+    glob: ^15.0.3
     package-json-from-dist: ^1.0.1
   bin:
     rimraf: dist/esm/bin.mjs
-  checksum: 32541e50178bb627c4a76c0b5b3e8f4edd93e0ab2cc26046ae25e9bd929322a54e8d069db2882b6c7ce206783aae0ba4ec50e90df7fdfae91cf422995f9edcb2
+  checksum: 4aba6663fe5691d4f228f76f35ca5cf1761007c633d3f01b42b6954db59b0fd5a47415f320831426ea2165e0f55c7a2122e9c1ee3b2bce8277a6e9da095aaa85
   languageName: node
   linkType: hard
 
