@@ -17,7 +17,7 @@ export type * from './src/pointcloud-rendering/PointCloudObjectIdMaps';
 export { DEFAULT_CLASSIFICATION } from './src/pointcloud-rendering/classification';
 
 export { RenderMode } from './src/rendering/RenderMode';
-export { RenderLayer, setModelRenderLayers } from './src/utilities/renderUtilities';
+export { RenderLayer, getRenderLayerMask, setModelRenderLayers } from './src/utilities/renderUtilities';
 export type { StyledTreeIndexSets } from './src/utilities/types';
 
 export { type Materials, initializeDefinesAndUniforms, forEachMaterial } from './src/rendering/materials';

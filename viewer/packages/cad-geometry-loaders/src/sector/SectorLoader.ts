@@ -3,6 +3,7 @@
  */
 
 import type { ConsumedSector, WantedSector, CadModelMetadata } from '@reveal/cad-parsers';
+import { LevelOfDetail } from '@reveal/cad-parsers';
 
 import type { DetermineSectorsInput, DetermineSectorsPayload, SectorLoadingSpent } from './culling/types';
 import type { SectorCuller } from './culling/SectorCuller';
@@ -101,9 +102,13 @@ export class SectorLoader {
     this._collectStatisticsCallback(prioritizedResult.spentBudget);
 
     const hasSectorChanged = this._modelStateHandler.hasStateChanged.bind(this._modelStateHandler);
+    // With an unlimited budget nothing has to be evicted, so loaded sectors are kept when they leave the view
+    const keepLoadedSectors = input.budget.maximumRenderCost === Infinity;
 
-    const changedSectors = prioritizedResult.wantedSectors.filter(sector =>
-      hasSectorChanged(sector.modelIdentifier.revealInternalId, sector.metadata.id, sector.levelOfDetail)
+    const changedSectors = prioritizedResult.wantedSectors.filter(
+      sector =>
+        !(keepLoadedSectors && sector.levelOfDetail === LevelOfDetail.Discarded) &&
+        hasSectorChanged(sector.modelIdentifier.revealInternalId, sector.metadata.id, sector.levelOfDetail)
     );
 
     this._progressHelper.reset(changedSectors.length);

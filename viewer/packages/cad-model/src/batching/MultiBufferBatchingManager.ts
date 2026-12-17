@@ -14,14 +14,16 @@ import {
   type Vector3
 } from 'three';
 import type { Materials, StyledTreeIndexSets } from '@reveal/rendering';
-import { setModelRenderLayers } from '@reveal/rendering';
+import { getRenderLayerMask, setModelRenderLayers } from '@reveal/rendering';
 import type { ParsedGeometry, RevealGeometryCollectionType } from '@reveal/sector-parser';
 import type { TypedArray } from '@reveal/utilities';
 import { decrementOrDeleteIndex, DynamicDefragmentedBuffer, incrementOrInsertIndex } from '@reveal/utilities';
 import { GeometryBufferUtils } from '../utilities/GeometryBufferUtils';
 import { getShaderMaterial } from '../utilities/getShaderMaterial';
 import type { TreeIndexToSectorsMap } from '../utilities/TreeIndexToSectorsMap';
+import { CompactProxyManager } from './CompactProxyManager';
 import type { DrawCallBatchingManager } from './DrawCallBatchingManager';
+import type { BatchBuffer } from './types';
 
 /**
  * Maps all the instances(by and id: string) that a sector has to a SectorInstanceData that point to underlying batches
@@ -50,12 +52,26 @@ type InstanceBatch = {
 };
 
 /**
- * Structure containing the DefragmentedBuffer (where the data is actually stored), and the mesh
- * which uses this buffer.
+ * Callbacks to the owner of a {@link MultiBufferBatchingManager}.
  */
-type BatchBuffer = {
-  mesh: InstancedMesh;
-  buffer: DynamicDefragmentedBuffer<Uint8Array<ArrayBuffer>>;
+export type MultiBufferBatchingManagerCallbacks = {
+  /** Called when the batches have changed how they are drawn outside a call from the owner. */
+  onNeedsRedraw?: () => void;
+  /** Returns a number that changes whenever the set of visible nodes changes. */
+  getVisibleNodesVersion?: () => number;
+};
+
+/**
+ * Optional settings for {@link MultiBufferBatchingManager}.
+ */
+export type MultiBufferBatchingManagerOptions = {
+  /** Initial size of each batch buffer. Default 1024. */
+  initialBufferSize?: number;
+  /** Maximum number of buffers (draw calls) per instanced type. Default 2. */
+  numberOfInstanceBatches?: number;
+  /** Size each buffer of a type must reach before the type gets another buffer. Default 256 KiB. */
+  additionalBufferThresholdBytes?: number;
+  callbacks?: MultiBufferBatchingManagerCallbacks;
 };
 
 /**
@@ -73,22 +89,34 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
   private readonly _materials: Materials;
   private readonly _batchGroup: Group;
   private readonly _styledTreeIndexSets: StyledTreeIndexSets;
+  private readonly _compactProxyManager: CompactProxyManager;
+  private readonly initialBufferSize: number;
+  private readonly numberOfInstanceBatches: number;
+  private readonly additionalBufferThresholdBytes: number;
 
   constructor(
     batchGroup: Group,
     materials: Materials,
     styleTreeIndexSets: StyledTreeIndexSets,
     private readonly treeIndexToSectorsMap: TreeIndexToSectorsMap,
-    private readonly initialBufferSize = 1024,
-    private readonly numberOfInstanceBatches = 2,
-    private readonly additionalBufferThresholdBytes = 256 * 1024
+    options: MultiBufferBatchingManagerOptions = {}
   ) {
-    assert(additionalBufferThresholdBytes >= 0, 'additionalBufferThresholdBytes must be zero or greater');
+    this.initialBufferSize = options.initialBufferSize ?? 1024;
+    this.numberOfInstanceBatches = options.numberOfInstanceBatches ?? 2;
+    this.additionalBufferThresholdBytes = options.additionalBufferThresholdBytes ?? 256 * 1024;
+    assert(this.additionalBufferThresholdBytes >= 0, 'additionalBufferThresholdBytes must be zero or greater');
     this._sectorBatches = new Map();
     this._instanceBatches = new Map();
     this._materials = materials;
     this._batchGroup = batchGroup;
     this._styledTreeIndexSets = styleTreeIndexSets;
+    this._compactProxyManager = new CompactProxyManager(batchGroup, styleTreeIndexSets.visible, {
+      onDeferredRebuild: () => {
+        this.getBatchBuffers().forEach(batchBuffer => this.updateBatchVisibility(batchBuffer));
+        options.callbacks?.onNeedsRedraw?.();
+      },
+      getVisibleNodesVersion: options.callbacks?.getVisibleNodesVersion
+    });
   }
 
   public batchGeometries(geometryBatchingQueue: ParsedGeometry[], sectorId: number): void {
@@ -119,6 +147,7 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
       const instanceAttributes = GeometryBufferUtils.getAttributes(mesh.geometry, InterleavedBufferAttribute);
       const batchUpdateRange = buffer.getRangeForBatchId(batchId);
       this.removeTreeIndicesFromMeshUserData(mesh, batchUpdateRange, instanceAttributes);
+      this._compactProxyManager.onBeforeInstancesRemoved(batchBuffer, batchUpdateRange);
 
       const { byteOffset, byteCount, bufferIsReallocated } = buffer.remove(batchId);
 
@@ -130,9 +159,8 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
 
       mesh.count -= instanceCount;
 
-      mesh.visible = mesh.count > 0;
-
       setModelRenderLayers(batchBuffer.mesh, this._styledTreeIndexSets);
+      this.updateBatchVisibility(batchBuffer);
     });
 
     this._sectorBatches.delete(sectorId);
@@ -140,17 +168,37 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
     sectorBatch.instanceBatches.forEach((_, instanceId) => this.disposeInstanceBatchIfEmpty(instanceId));
   }
 
-  public dispose(): void {
-    for (const sectorId of this._sectorBatches.keys()) {
-      this.removeSectorBatches(sectorId);
-    }
+  public updateCompactProxies(): void {
+    const batchBuffers = this.getBatchBuffers();
+    this._compactProxyManager.update(batchBuffers);
+    batchBuffers.forEach(batchBuffer => this.updateBatchVisibility(batchBuffer));
+  }
 
+  public dispose(): void {
+    // The batches are freed as they are, as removing the sectors one by one first is slow
     for (const { buffers } of this._instanceBatches.values()) {
+      buffers.forEach(({ mesh }) => {
+        mesh.count = 0;
+        mesh.visible = false;
+        mesh.layers.disableAll();
+        (mesh.userData.treeIndices as Map<number, number>).clear();
+      });
       this.disposeBatchBuffers(buffers);
     }
 
+    this._compactProxyManager.dispose();
     this._sectorBatches.clear();
     this._instanceBatches.clear();
+  }
+
+  private getBatchBuffers(): BatchBuffer[] {
+    return [...this._instanceBatches.values()].flatMap(({ buffers }) => buffers);
+  }
+
+  // The visible instances of a batch with an active compact proxy are drawn by the proxy
+  private updateBatchVisibility(batchBuffer: BatchBuffer): void {
+    const isDrawnByProxy = this._compactProxyManager.isProxyActive(batchBuffer);
+    batchBuffer.mesh.visible = batchBuffer.mesh.count > 0 && !isDrawnByProxy;
   }
 
   private disposeInstanceBatchIfEmpty(instanceId: string): void {
@@ -164,9 +212,10 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
   }
 
   private disposeBatchBuffers(buffers: BatchBuffer[]): void {
-    buffers.forEach(({ mesh }) => {
-      this._batchGroup.remove(mesh);
-      mesh.geometry.dispose();
+    buffers.forEach(batchBuffer => {
+      this._compactProxyManager.removeBatch(batchBuffer);
+      this._batchGroup.remove(batchBuffer.mesh);
+      batchBuffer.mesh.geometry.dispose();
     });
   }
 
@@ -232,10 +281,24 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
     const instanceCount = sourceInstanceAttributes[0].attribute.count;
     sectorInstanceData.instanceCount = instanceCount;
 
-    batchBuffer.mesh.visible = true;
     batchBuffer.mesh.count += instanceCount;
 
-    setModelRenderLayers(batchBuffer.mesh, this._styledTreeIndexSets);
+    this.enableRenderLayersOfAddedInstances(batchBuffer.mesh, sourceInstanceAttributes);
+    this._compactProxyManager.onInstancesAdded(batchBuffer, updateRange);
+    this.updateBatchVisibility(batchBuffer);
+  }
+
+  // Added instances can only add render layers, so the instances already in the batch are not checked again
+  private enableRenderLayersOfAddedInstances(
+    mesh: Mesh,
+    addedInstanceAttributes: { name: string; attribute: InterleavedBufferAttribute }[]
+  ): void {
+    const treeIndexAttribute = this.getTreeIndexAttribute(addedInstanceAttributes);
+    const addedTreeIndices = new Map<number, number>();
+    for (let i = 0; i < treeIndexAttribute.count; i++) {
+      incrementOrInsertIndex(addedTreeIndices, treeIndexAttribute.getX(i));
+    }
+    mesh.layers.mask |= getRenderLayerMask(addedTreeIndices, this._styledTreeIndexSets);
   }
 
   private addTreeIndicesToMeshUserData(
@@ -358,6 +421,8 @@ export class MultiBufferBatchingManager implements DrawCallBatchingManager {
   private createInstanceMesh(instanceBufferGeometry: BufferGeometry, material: RawShaderMaterial) {
     const instancedMesh = new InstancedMesh(instanceBufferGeometry, material, 0);
     instancedMesh.visible = false;
+    // Render layers are assigned when instances are added
+    instancedMesh.layers.disableAll();
     instancedMesh.frustumCulled = false;
     instancedMesh.boundingSphere = new Sphere(); // Unused, to avoid a calculated sphere on first render
 
