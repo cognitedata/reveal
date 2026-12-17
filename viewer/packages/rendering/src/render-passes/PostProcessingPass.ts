@@ -21,6 +21,7 @@ import type {
   PointCloudBlitUniformName,
   PostProcessingPipelineOptions
 } from '../render-pipeline-providers/types';
+import { CustomObjectEffectMaterial } from '../rendering/CustomObjectEffectMaterial';
 
 /**
  * Single pass that applies post processing effects and
@@ -180,6 +181,7 @@ export class PostProcessingPass implements RenderPass {
     const uniforms = this._backBlitMaterial.uniforms;
     // The shadow composition is only compiled into the blit when a depth texture exists.
     if (this._cadShadowPass === undefined || uniforms.cadShadowEnabled === undefined) {
+      CustomObjectEffectMaterial.setFrameShadowMap(this._scene, undefined);
       return;
     }
 
@@ -187,16 +189,21 @@ export class PostProcessingPass implements RenderPass {
     if (this._cadShadowMap?.enabled !== true) {
       uniforms.cadShadowEnabled.value = false;
       uniforms.tCadShadow.value = null;
+      CustomObjectEffectMaterial.setFrameShadowMap(this._scene, undefined);
       return;
     }
 
     this._cadShadowPass.render(renderer, camera);
+    CustomObjectEffectMaterial.setFrameShadowMap(this._scene, this._cadShadowMap);
     uniforms.cadShadowEnabled.value = true;
     uniforms.tCadShadow.value = this._cadShadowPass.texture;
+
+    this._cadShadowPass.probeFocus(renderer, camera);
   }
 
   public dispose(): void {
     this._cadShadowPass?.dispose();
+    CustomObjectEffectMaterial.setFrameShadowMap(this._scene, undefined);
     this._postProcessingObjects.forEach(postProcessingObject => {
       postProcessingObject.geometry.dispose();
       (postProcessingObject.material as Material).dispose();

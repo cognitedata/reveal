@@ -11,6 +11,7 @@ import { vi } from 'vitest';
 import { createCadNode } from '../../../../test-utilities/src/createCadNode';
 import type { SectorRepository } from '@reveal/sector-loader';
 import { Mock } from 'moq.ts';
+import { PickCacheInvalidator } from '@reveal/utilities';
 import { createMockedConsumedSector, createWantedSectorMock } from '@reveal/sector-loader/tests/mockSectorUtils';
 
 describe(CadNode.name, () => {
@@ -27,6 +28,17 @@ describe(CadNode.name, () => {
     // After reset, needsRedraw should be false again
     cadNode.resetRedraw();
     expect(cadNode.needsRedraw).toBe(false);
+  });
+
+  describe('pick cache invalidation', () => {
+    test('model transformation invalidates the pick cache', () => {
+      const pickCacheInvalidator = new PickCacheInvalidator();
+      const cadNode = createCadNode(3, 3, { pickCacheInvalidator });
+
+      cadNode.setModelTransformation(new Matrix4().makeTranslation(1, 2, 3));
+
+      expect(pickCacheInvalidator.consume()).toBe(true);
+    });
   });
 
   test('should return cadModelIdentifier as symbol', () => {
@@ -306,6 +318,20 @@ describe(CadNode.name, () => {
     await cadNode.loadSector(wantedSector.object());
 
     expect(mockLoadSectorFn).toHaveBeenCalledWith(wantedSector.object(), undefined);
+  });
+
+  test('releaseUnusedSector method delegates to sector repository', () => {
+    const consumedSector = createMockedConsumedSector().object();
+    const mockReleaseUnusedSectorFn = vi.fn<SectorRepository['releaseUnusedSector']>();
+    const sectorRepositoryMock = new Mock<SectorRepository>()
+      .setup(p => p.releaseUnusedSector)
+      .returns(mockReleaseUnusedSectorFn)
+      .object();
+    const cadNode = createCadNode(3, 3, { sectorRepository: sectorRepositoryMock });
+
+    cadNode.releaseUnusedSector(consumedSector);
+
+    expect(mockReleaseUnusedSectorFn).toHaveBeenCalledExactlyOnceWith(consumedSector);
   });
 });
 

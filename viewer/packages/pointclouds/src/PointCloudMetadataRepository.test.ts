@@ -116,7 +116,14 @@ describe(PointCloudMetadataRepository.name, () => {
       fullList: { promise: fullListPromise }
     });
 
-    const repo = new PointCloudMetadataRepository(createMockedMetadataProvider(signedFilesBaseUrl), dataProvider);
+    const repo = new PointCloudMetadataRepository(
+      createMockedMetadataProvider(signedFilesBaseUrl),
+      dataProvider,
+      'ept.json',
+      8,
+      4,
+      0
+    );
     const result = await repo.loadData(dmIdentifier);
 
     expect(dataProvider.getFileUrlsForModel).toHaveBeenCalledWith(signedFilesBaseUrl, dmIdentifier, 'ept.json');
@@ -160,7 +167,14 @@ describe(PointCloudMetadataRepository.name, () => {
     });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const repo = new PointCloudMetadataRepository(createMockedMetadataProvider(signedFilesBaseUrl), dataProvider);
+    const repo = new PointCloudMetadataRepository(
+      createMockedMetadataProvider(signedFilesBaseUrl),
+      dataProvider,
+      'ept.json',
+      8,
+      4,
+      0
+    );
     const result = await repo.loadData(dmIdentifier);
     await new Promise(resolve => setImmediate(resolve));
 
@@ -192,5 +206,182 @@ describe(PointCloudMetadataRepository.name, () => {
     );
 
     warnSpy.mockRestore();
+  });
+
+  test('limits number of concurrent metadata loads', async () => {
+    const maxConcurrentLoads = 2;
+    const modelCount = 5;
+    const pendingOutputs: Array<() => void> = [];
+    const metadataProvider: ModelMetadataProvider = {
+      ...createMockedMetadataProvider(),
+      getModelOutputs: vi.fn<ModelMetadataProvider['getModelOutputs']>(
+        () => new Promise(resolve => pendingOutputs.push(() => resolve([eptOutput])))
+      )
+    };
+    const repo = new PointCloudMetadataRepository(
+      metadataProvider,
+      createDMDataProvider({}),
+      'ept.json',
+      maxConcurrentLoads
+    );
+
+    const loads = Array.from({ length: modelCount }, (_, i) => repo.loadData(new CdfModelIdentifier(i, i)));
+
+    await vi.waitFor(() => expect(pendingOutputs.length).toBe(maxConcurrentLoads));
+
+    let completedCount = 0;
+    while (completedCount < modelCount) {
+      await vi.waitFor(() => expect(pendingOutputs.length).toBeGreaterThan(0));
+      expect(pendingOutputs.length).toBeLessThanOrEqual(maxConcurrentLoads);
+      pendingOutputs.shift()!();
+      completedCount++;
+      // Let the finished load release its slot and the next queued one start
+      await new Promise(resolve => setImmediate(resolve));
+    }
+
+    const results = await Promise.all(loads);
+    expect(results).toHaveLength(modelCount);
+    expect(metadataProvider.getModelOutputs).toHaveBeenCalledTimes(modelCount);
+  });
+
+  test('limits concurrent background signed-file listings without blocking metadata loads', async () => {
+    const maxConcurrentListings = 2;
+    const modelCount = 5;
+    const signedFilesBaseUrl = 'https://api.example.com/3d/output/files';
+    const pendingListings: Array<() => void> = [];
+    const dataProvider: ModelDataProvider = {
+      ...createDMDataProvider({}),
+      getFileUrlsForModel: vi.fn(async (_baseUrl: string, _id: unknown, fileNameFilter?: string) => {
+        if (fileNameFilter === 'ept.json') return [eptJsonItem];
+        if (fileNameFilter !== undefined) return [];
+        return new Promise<SignedFileItem[]>(resolve => pendingListings.push(() => resolve([rootBinaryItem])));
+      })
+    };
+    const repo = new PointCloudMetadataRepository(
+      createMockedMetadataProvider(signedFilesBaseUrl),
+      dataProvider,
+      'ept.json',
+      modelCount,
+      maxConcurrentListings,
+      0
+    );
+
+    const results = await Promise.all(
+      Array.from({ length: modelCount }, (_, i) =>
+        repo.loadData(
+          new DMModelIdentifier({
+            modelId: i,
+            revisionId: i,
+            revisionExternalId: `ext-${i}`,
+            revisionSpace: 'my-space'
+          })
+        )
+      )
+    );
+
+    // Every model's metadata is loaded while only the capped number of listings has started.
+    expect(results).toHaveLength(modelCount);
+    await vi.waitFor(() => expect(pendingListings.length).toBe(maxConcurrentListings));
+
+    let releasedCount = 0;
+    while (releasedCount < modelCount) {
+      await vi.waitFor(() => expect(pendingListings.length).toBeGreaterThan(0));
+      expect(pendingListings.length).toBeLessThanOrEqual(maxConcurrentListings);
+      pendingListings.shift()?.();
+      releasedCount++;
+      await new Promise(resolve => setImmediate(resolve));
+    }
+
+    await vi.waitFor(() =>
+      expect(results.map(result => result.signedFiles?.items)).toEqual(Array(modelCount).fill([rootBinaryItem]))
+    );
+  });
+
+  describe('signed-file listing start delay', () => {
+    const signedFilesBaseUrl = 'https://api.example.com/3d/output/files';
+    const startDelayMs = 5000;
+
+    const fullListCalls = (dataProvider: ModelDataProvider) =>
+      vi
+        .mocked(dataProvider.getFileUrlsForModel!)
+        .mock.calls.filter(([, , fileNameFilter]) => fileNameFilter === undefined);
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test('metadata loads without waiting for the delay, and the full listing only starts once it has passed', async () => {
+      vi.useFakeTimers();
+      const dataProvider = createDMDataProvider({
+        filteredResponses: { 'ept.json': [eptJsonItem], 'ept-hierarchy/0-0-0-0.json': [rootHierarchyItem] },
+        fullList: [rootBinaryItem]
+      });
+      const repo = new PointCloudMetadataRepository(
+        createMockedMetadataProvider(signedFilesBaseUrl),
+        dataProvider,
+        'ept.json',
+        8,
+        4,
+        startDelayMs
+      );
+
+      const result = await repo.loadData(dmIdentifier);
+
+      expect(result.scene).toEqual(minimalEptJson);
+      expect(fullListCalls(dataProvider)).toHaveLength(0);
+
+      await vi.advanceTimersByTimeAsync(startDelayMs - 1);
+      expect(fullListCalls(dataProvider)).toHaveLength(0);
+      expect(result.signedFiles?.items).toEqual([]);
+
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fullListCalls(dataProvider)).toHaveLength(1);
+      expect(result.signedFiles?.items).toEqual([rootBinaryItem]);
+    });
+
+    test('does not start the full listing when ept.json is not found and loading falls back to the base URL', async () => {
+      vi.useFakeTimers();
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const dataProvider = createDMDataProvider({ filteredResponses: {}, fullList: [rootBinaryItem] });
+      const repo = new PointCloudMetadataRepository(
+        createMockedMetadataProvider(signedFilesBaseUrl),
+        dataProvider,
+        'ept.json',
+        8,
+        4,
+        startDelayMs
+      );
+
+      const result = await repo.loadData(dmIdentifier);
+      await vi.advanceTimersByTimeAsync(startDelayMs * 2);
+
+      expect(result.signedFilesBaseUrl).toBeUndefined();
+      expect(fullListCalls(dataProvider)).toHaveLength(0);
+      warnSpy.mockRestore();
+    });
+
+    test('a failing delayed listing still only warns and leaves metadata intact', async () => {
+      vi.useFakeTimers();
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const dataProvider = createDMDataProvider({
+        filteredResponses: { 'ept.json': [eptJsonItem] },
+        fullList: new Error('backend exploded')
+      });
+      const repo = new PointCloudMetadataRepository(
+        createMockedMetadataProvider(signedFilesBaseUrl),
+        dataProvider,
+        'ept.json',
+        8,
+        4,
+        startDelayMs
+      );
+
+      const result = await repo.loadData(dmIdentifier);
+      await vi.advanceTimersByTimeAsync(startDelayMs);
+
+      expect(result.signedFiles?.items).toEqual([]);
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringMatching(/backend exploded/));
+      warnSpy.mockRestore();
+    });
   });
 });

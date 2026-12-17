@@ -19,6 +19,7 @@ import {
 import { PostProcessingPass } from './PostProcessingPass';
 import type { CadShadowMap, PostProcessingPipelineOptions } from '../render-pipeline-providers/types';
 import { CadShadowPass } from './CadShadowPass';
+import { CustomObjectEffectMaterial } from '../rendering/CustomObjectEffectMaterial';
 import { autoMockWebGLRenderer } from '../../../../test-utilities';
 
 const POINT_CLOUD_WIDTH = 640;
@@ -71,9 +72,15 @@ function createShadowMap(enabled: boolean): CadShadowMap {
     .returns(new Matrix4())
     .setup(p => p.texelWorldSize)
     .returns(1)
+    .setup(p => p.stableTexelWorldSize)
+    .returns(1)
     .setup(p => p.depthRange)
     .returns(1)
     .object();
+}
+
+function createReceiverMaterial() {
+  return new CustomObjectEffectMaterial('#88aa44');
 }
 
 describe(PostProcessingPass.name, () => {
@@ -143,39 +150,83 @@ describe(PostProcessingPass.name, () => {
   test.each([
     [true, 1],
     [false, 0]
-  ])('renders the shadow pass only when the shadow map is enabled (enabled=%s)', (enabled, calls) => {
+  ])('updates a receiver material only when the shadow map is enabled (enabled=%s)', (enabled, applied) => {
     const renderSpy = vi.spyOn(CadShadowPass.prototype, 'render');
-    const rendererMock = autoMockWebGLRenderer(new Mock<WebGLRenderer>());
-    const pass = new PostProcessingPass(scene, createOptions({ map: createShadowMap(enabled) }));
+    try {
+      const rendererMock = autoMockWebGLRenderer(new Mock<WebGLRenderer>());
+      const material = createReceiverMaterial();
+      material.setReceivesShadow(true);
+      const pass = new PostProcessingPass(scene, createOptions({ map: createShadowMap(enabled) }));
 
-    pass.render(rendererMock.object(), new PerspectiveCamera());
+      const camera = new PerspectiveCamera();
+      pass.render(rendererMock.object(), camera);
+      material.onBeforeRender(rendererMock.object(), scene, camera, undefined, undefined, undefined);
 
-    expect(renderSpy).toHaveBeenCalledTimes(calls);
-    renderSpy.mockRestore();
+      expect(renderSpy).toHaveBeenCalledTimes(applied);
+      expect(material.defines.CAD_SHADOW !== undefined).toBe(enabled);
+    } finally {
+      renderSpy.mockRestore();
+    }
   });
 
   test('skips all shadow work when no shadow map is configured', () => {
     const renderSpy = vi.spyOn(CadShadowPass.prototype, 'render');
-    const rendererMock = autoMockWebGLRenderer(new Mock<WebGLRenderer>());
-    const pass = new PostProcessingPass(scene, createOptions());
+    try {
+      const rendererMock = autoMockWebGLRenderer(new Mock<WebGLRenderer>());
+      const pass = new PostProcessingPass(scene, createOptions());
 
-    pass.render(rendererMock.object(), new PerspectiveCamera());
+      pass.render(rendererMock.object(), new PerspectiveCamera());
 
-    expect(renderSpy).not.toHaveBeenCalled();
-    renderSpy.mockRestore();
+      expect(renderSpy).not.toHaveBeenCalled();
+    } finally {
+      renderSpy.mockRestore();
+    }
   });
 
   test('setSize and dispose forward to the cad shadow pass', () => {
     const setSizeSpy = vi.spyOn(CadShadowPass.prototype, 'setSize');
     const disposeSpy = vi.spyOn(CadShadowPass.prototype, 'dispose');
+    const material = createReceiverMaterial();
     const pass = new PostProcessingPass(scene, createOptions({ map: createShadowMap(true) }));
+    const camera = new PerspectiveCamera();
+    const renderer = autoMockWebGLRenderer(new Mock<WebGLRenderer>()).object();
+    pass.render(renderer, camera);
+    material.onBeforeRender(renderer, scene, camera, undefined, undefined, undefined);
 
     pass.setSize(64, 32);
     pass.dispose();
+    material.onBeforeRender(renderer, scene, camera, undefined, undefined, undefined);
 
     expect(setSizeSpy).toHaveBeenCalledWith(64, 32);
     expect(disposeSpy).toHaveBeenCalledOnce();
+    expect(material.defines.CAD_SHADOW).toBeUndefined();
+    expect(material.uniforms.tCadShadowMap.value).toBeNull();
     setSizeSpy.mockRestore();
     disposeSpy.mockRestore();
+  });
+
+  test('hands each scene its own shadow map so viewers on one page do not share it', () => {
+    const renderSpy = vi.spyOn(CadShadowPass.prototype, 'render').mockImplementation(() => undefined);
+    try {
+      const renderer = autoMockWebGLRenderer(new Mock<WebGLRenderer>()).object();
+      const camera = new PerspectiveCamera();
+      const otherScene = new Scene();
+      const withShadows = new PostProcessingPass(scene, createOptions({ map: createShadowMap(true) }));
+      const withoutShadows = new PostProcessingPass(otherScene, createOptions({ map: createShadowMap(false) }));
+      const material = createReceiverMaterial();
+      material.setReceivesShadow(true);
+
+      // The second render must not clear what the first one handed to its own scene.
+      withShadows.render(renderer, camera);
+      withoutShadows.render(renderer, camera);
+
+      material.onBeforeRender(renderer, scene, camera, undefined, undefined, undefined);
+      expect(material.defines.CAD_SHADOW).toBeDefined();
+
+      material.onBeforeRender(renderer, otherScene, camera, undefined, undefined, undefined);
+      expect(material.defines.CAD_SHADOW).toBeUndefined();
+    } finally {
+      renderSpy.mockRestore();
+    }
   });
 });

@@ -7,6 +7,7 @@ export { transformCameraConfiguration } from './src/transformCameraConfiguration
 
 export { RandomColors } from './src/RandomColors';
 export type { CameraConfiguration } from './src/CameraConfiguration';
+export { ConcurrencyLimiter } from './src/ConcurrencyLimiter';
 
 export type { EventListener } from './src/events/EventTrigger';
 export { EventTrigger } from './src/events/EventTrigger';
@@ -77,6 +78,7 @@ export { LineMaterial } from './src/three/lines/LineMaterial';
 export { DeferredPromise } from './src/DeferredPromise';
 
 export { SceneHandler } from './src/SceneHandler';
+export { PickCacheInvalidator } from './src/PickCacheInvalidator';
 
 export { CustomObject } from './src/customObject/CustomObject';
 export type { ICustomObject } from './src/customObject/ICustomObject';

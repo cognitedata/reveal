@@ -20,6 +20,15 @@ import type { CadNode } from '@reveal/cad-model';
  */
 const SectorLoadingBatchSize = 20;
 
+type LoadContext = {
+  isSuperseded: () => boolean;
+  sectorCuller: SectorCuller;
+  sectorCullerInput: DetermineSectorsInput;
+  models: CadNode[];
+  /** Downloads this load may still yield, see {@link SectorLoader.releaseClaimedDownloads} */
+  claimedDownloads: Set<Promise<ConsumedSector>>;
+};
+
 /**
  * Loads sector based on a given camera pose, a set of models and budget.
  * Uses {@link SectorCuller} to determine what to load, {@link SectorDownloadScheduler} to
@@ -38,6 +47,16 @@ export class SectorLoader {
   private readonly _sectorDownloadScheduler: SectorDownloadScheduler;
 
   private _batchId = 0;
+
+  /**
+   * Every loaded sector holds a reference in the sector cache until it is shown and later discarded. Sectors that
+   * no load yields are never shown, so their reference is released here. A download can be shared by several loads
+   * (the download scheduler reuses in-flight downloads), so it is released only after the last load that may yield
+   * it has stopped.
+   */
+  private readonly _downloadClaimCounts = new Map<Promise<ConsumedSector>, number>();
+  /** Sectors that have been yielded or released, so their cache reference is accounted for */
+  private readonly _handledSectors = new WeakSet<ConsumedSector>();
 
   constructor(
     sectorCuller: SectorCuller,
@@ -91,33 +110,45 @@ export class SectorLoader {
 
     this._batchId++;
     const currentBatchId = this._batchId;
+    // Results from previous loads are discarded, so don't let their not-yet-started downloads delay this one
+    this._sectorDownloadScheduler.clearQueuedDownloads();
 
-    for (const batch of chunk(changedSectors, SectorLoadingBatchSize)) {
-      if (currentBatchId !== this._batchId) {
-        // Stop processing this batch as a new batch has started, and will discard results from old batches.
-        this._progressHelper.reportNewSectorsLoaded(batch.length);
-        continue;
-      }
-      const filteredSectors = await this.filterSectors(sectorCullerInput, batch, sectorCuller, this._progressHelper);
-      const consumedPromises = this.startLoadingBatch(filteredSectors, cadModels);
-      for await (const consumed of PromiseUtils.raceUntilAllCompleted(consumedPromises)) {
-        const resolvedSector = consumed.result;
-        if (currentBatchId === this._batchId && resolvedSector !== undefined) {
-          this._modelStateHandler.updateState(
-            resolvedSector.modelIdentifier.revealInternalId,
-            resolvedSector.metadata.id,
-            resolvedSector.levelOfDetail
-          );
-          yield resolvedSector; // progress will be reported when sector is loaded by CadManager
-        } else {
-          this._progressHelper.reportNewSectorsLoaded(1);
+    // A newer load has reset the progress helper and discards results from this one, so a superseded load
+    // must neither report progress nor keep processing its remaining batches.
+    // A stopped load counts as superseded, so a batch that is still being culled when it stops claims nothing.
+    let isStopped = false;
+    const context: LoadContext = {
+      isSuperseded: () => isStopped || currentBatchId !== this._batchId,
+      sectorCuller,
+      sectorCullerInput,
+      models: cadModels,
+      claimedDownloads: new Set()
+    };
+
+    try {
+      const batches = chunk(changedSectors, SectorLoadingBatchSize);
+      // Always keep the next batch started before consuming the current one, so the download scheduler can start
+      // its sectors as soon as a slot frees up instead of waiting for the slowest download in the current batch.
+      let nextBatch = batches.length > 0 ? this.startBatch(batches[0], context) : undefined;
+      for (let i = 0; nextBatch !== undefined; i++) {
+        const currentBatch = await nextBatch;
+        if (context.isSuperseded()) {
+          return;
         }
+        nextBatch = i + 1 < batches.length ? this.startBatch(batches[i + 1], context) : undefined;
+        // Avoid an unhandled rejection while the current batch is consumed. The error still surfaces at the next await.
+        nextBatch?.catch(() => {});
+
+        yield* this.consumeBatch(currentBatch, context);
       }
+    } finally {
+      isStopped = true;
+      this.releaseClaimedDownloads(context);
     }
   }
 
   reportNewSectorsLoaded(loadedCountChange: number): void {
-    this._progressHelper.reportNewSectorsLoaded(loadedCountChange);
+    this._progressHelper.reportYieldedSectorsLoaded(loadedCountChange);
   }
 
   private shouldLoad(input: DetermineSectorsPayload) {
@@ -134,16 +165,87 @@ export class SectorLoader {
     throw new Error(`No supported sector culler for format ${sectorCullerInput.cadModelsMetadata[0].format}`);
   }
 
-  private async filterSectors(
-    input: DetermineSectorsInput,
-    batch: WantedSector[],
-    sectorCuller: SectorCuller,
-    progressHelper: ProgressReportHelper
-  ): Promise<WantedSector[]> {
-    // Determine if some of the sectors in the batch is culled by already loaded geometry
-    const filteredSectors = await sectorCuller.filterSectorsToLoad(input, batch);
-    progressHelper.reportNewSectorsCulled(batch.length - filteredSectors.length);
-    return filteredSectors;
+  /**
+   * Culls the batch against already loaded geometry and queues the remaining sectors for download.
+   * Resolves to no downloads if the load is superseded.
+   */
+  private async startBatch(batch: WantedSector[], context: LoadContext): Promise<Promise<ConsumedSector>[]> {
+    if (context.isSuperseded()) {
+      return [];
+    }
+    const filteredSectors = await context.sectorCuller.filterSectorsToLoad(context.sectorCullerInput, batch);
+    // The load may have been superseded while culling
+    if (context.isSuperseded()) {
+      return [];
+    }
+    this._progressHelper.reportNewSectorsCulled(batch.length - filteredSectors.length);
+    const downloads = this.startLoadingBatch(filteredSectors, context.models);
+    downloads.forEach(download => this.claimDownload(download, context));
+    return downloads;
+  }
+
+  private claimDownload(download: Promise<ConsumedSector>, context: LoadContext): void {
+    if (context.claimedDownloads.has(download)) {
+      return;
+    }
+    context.claimedDownloads.add(download);
+    this._downloadClaimCounts.set(download, (this._downloadClaimCounts.get(download) ?? 0) + 1);
+  }
+
+  /**
+   * Called when a load stops. Releases the cache reference of every download that neither this nor any other
+   * load yields.
+   */
+  private releaseClaimedDownloads(context: LoadContext): void {
+    for (const download of context.claimedDownloads) {
+      const remainingClaims = (this._downloadClaimCounts.get(download) ?? 1) - 1;
+      if (remainingClaims > 0) {
+        this._downloadClaimCounts.set(download, remainingClaims);
+        continue;
+      }
+      this._downloadClaimCounts.delete(download);
+      download.then(sector => {
+        // A newer load may have claimed the download while it was in flight
+        if (this._downloadClaimCounts.has(download) || this._handledSectors.has(sector)) {
+          return;
+        }
+        this._handledSectors.add(sector);
+        const model = context.models.find(
+          model => model.cadModelMetadata.modelIdentifier.revealInternalId === sector.modelIdentifier.revealInternalId
+        );
+        model?.releaseUnusedSector(sector);
+      });
+    }
+    context.claimedDownloads.clear();
+  }
+
+  /**
+   * Yields the sectors of a batch as they finish downloading, and reports progress.
+   * Stops as soon as the load is superseded.
+   */
+  private async *consumeBatch(
+    consumedPromises: Promise<ConsumedSector>[],
+    context: LoadContext
+  ): AsyncGenerator<ConsumedSector> {
+    for await (const consumed of PromiseUtils.raceUntilAllCompleted(consumedPromises)) {
+      if (context.isSuperseded()) {
+        return;
+      }
+      const resolvedSector = consumed.result;
+      if (resolvedSector !== undefined) {
+        this._modelStateHandler.updateState(
+          resolvedSector.modelIdentifier.revealInternalId,
+          resolvedSector.metadata.id,
+          resolvedSector.levelOfDetail
+        );
+        this._progressHelper.reportSectorYielded();
+        // The consumer takes over the cache reference of a yielded sector
+        this._handledSectors.add(resolvedSector);
+        yield resolvedSector; // progress will be reported when sector is loaded by CadManager
+      } else {
+        this._progressHelper.reportNewSectorsLoaded(1);
+      }
+    }
   }
 
   private startLoadingBatch(batch: WantedSector[], models: CadNode[]): Promise<ConsumedSector>[] {
@@ -171,16 +273,28 @@ class ProgressReportHelper {
   private _sectorsScheduled = 0;
   private _sectorsLoaded = 0;
   private _sectorsCulled = 0;
+  // Sectors handed to the consumer of the loader, which will report them as loaded
+  private _sectorsAwaitingConsumer = 0;
 
   constructor(reportCb: (sectorsLoaded: number, sectorsScheduled: number, sectorsCulled: number) => void) {
     this._progressCallback = reportCb;
   }
 
   reset(sectorsScheduledChange: number) {
-    this._sectorsScheduled += sectorsScheduledChange - this._sectorsLoaded;
+    // Superseded loads report nothing, so only sectors the consumer still has to report carry over
+    this._sectorsScheduled = sectorsScheduledChange + this._sectorsAwaitingConsumer;
     this._sectorsLoaded = 0;
     this._sectorsCulled = 0;
     this.triggerCallback();
+  }
+
+  reportSectorYielded() {
+    this._sectorsAwaitingConsumer++;
+  }
+
+  reportYieldedSectorsLoaded(loadedCountChange: number) {
+    this._sectorsAwaitingConsumer = Math.max(0, this._sectorsAwaitingConsumer - loadedCountChange);
+    this.reportNewSectorsLoaded(loadedCountChange);
   }
 
   reportNewSectorsLoaded(loadedCountChange: number) {

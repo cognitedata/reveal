@@ -11,7 +11,7 @@ import type { CameraManager } from '@reveal/camera-manager';
 
 import type { CogniteCadModel } from '@reveal/cad-model';
 import type { DataSource } from '@reveal/data-source';
-import type { EdlOptions } from '@reveal/rendering';
+import type { CustomObjectEffectMaterial, EdlOptions } from '@reveal/rendering';
 import { Cognite3DViewer } from './Cognite3DViewer';
 import { DefaultCameraManager } from '@reveal/camera-manager';
 import type { CommonModelOptions } from '@reveal/data-providers';
@@ -31,6 +31,14 @@ import type { ClassicDataSourceType, DataSourceType, DMDataSourceType } from '@r
  * @param itemsCulled Number of items deemed unnecessary to load in this batch.
  */
 export type OnLoadingCallback = (itemsLoaded: number, itemsRequested: number, itemsCulled: number) => void;
+
+/**
+ * How dragging works inside a 360 image. When dragging left, `'rotateCamera'` turns the camera left,
+ * while `'dragImage'` pulls the panorama left and turns the camera right. This only affects pointer
+ * dragging; keyboard rotation is unchanged.
+ * @beta
+ */
+export type Image360DragMode = 'rotateCamera' | 'dragImage';
 
 /**
  * Some parameters of WebGLRenderer initialized with {@link Cognite3DViewer}.
@@ -179,6 +187,18 @@ export interface Cognite3DViewerOptions {
    */
   enableEdges?: boolean;
 
+  /**
+   * Enables shadows cast by CAD geometry, and the world-space sun shading that goes with
+   * them. Turning shadows on changes the CAD look even where no shadow is cast, including
+   * ghosted nodes. Defaults to false. Can also be toggled at runtime through
+   * {@link Cognite3DViewer.shadowsEnabled}.
+   * Custom objects receive shadows when they use {@link CustomObjectEffectMaterial} and request
+   * it with {@link CustomObjectEffectMaterial.setReceivesShadow}. GPU resources are only allocated
+   * when first enabled.
+   * @beta
+   */
+  enableShadows?: boolean;
+
   /** Callback to download stream progress. */
   onLoading?: OnLoadingCallback;
 
@@ -253,6 +273,15 @@ export interface Cognite3DViewerOptions {
    * @default false
    */
   enableFloorIcons?: boolean;
+
+  /**
+   * Initial drag mode inside 360 images. Does not affect camera controls outside 360 images.
+   * Requires a connection to Cognite Data Fusion. The getter and setter for this mode throw when 360
+   * image support is unavailable.
+   * @default 'rotateCamera'
+   * @beta
+   */
+  image360DragMode?: Image360DragMode;
 }
 
 /**

@@ -5,13 +5,25 @@
 import type { PointCloudObjectIdMaps } from './pointcloud-rendering/PointCloudObjectIdMaps';
 import { PointCloudMaterial } from './pointcloud-rendering';
 import type { PointCloudMaterialParameters } from './render-passes/types';
-import type { Plane } from 'three';
+import type { Plane, Texture } from 'three';
+import { generateGradientTexture } from './pointcloud-rendering/texture-generation';
+import { SpectralGradient } from './pointcloud-rendering/gradients/SpectralGradient';
 
 export class PointCloudMaterialManager {
   private readonly _modelsMaterialsMap: Map<symbol, PointCloudMaterial> = new Map();
+  // One gradient texture for all models of this manager instead of one identical texture per model. Owned by the manager and disposed with it.
+  private _gradientTexture: Texture | undefined;
 
   addModelMaterial(modelIdentifier: symbol, objectIdMaps: PointCloudObjectIdMaps): void {
-    this._modelsMaterialsMap.set(modelIdentifier, new PointCloudMaterial({ objectsMaps: objectIdMaps }));
+    this._modelsMaterialsMap.set(
+      modelIdentifier,
+      new PointCloudMaterial({ objectsMaps: objectIdMaps, gradientTexture: this.getGradientTexture() })
+    );
+  }
+
+  private getGradientTexture(): Texture {
+    this._gradientTexture ??= generateGradientTexture(SpectralGradient);
+    return this._gradientTexture;
   }
 
   removeModelMaterial(modelIdentifier: symbol): void {
@@ -78,5 +90,7 @@ export class PointCloudMaterialManager {
       material.dispose();
     });
     this._modelsMaterialsMap.clear();
+    this._gradientTexture?.dispose();
+    this._gradientTexture = undefined;
   }
 }

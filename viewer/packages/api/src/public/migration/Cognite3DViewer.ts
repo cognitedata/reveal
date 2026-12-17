@@ -8,6 +8,7 @@ import viewerPackageJson from '../../../../../package.json' with { type: 'json' 
 import TWEEN from '@tweenjs/tween.js';
 import { pick } from 'lodash-es';
 
+import type { CustomObjectEffectMaterial } from '@reveal/rendering';
 import { defaultRenderOptions } from '@reveal/rendering';
 
 import type {
@@ -43,6 +44,7 @@ import { CognitePointCloudModel, PointCloudPickingHandler } from '@reveal/pointc
 import type {
   AddImage360Options,
   Cognite3DViewerOptions,
+  Image360DragMode,
   Intersection,
   CadModelBudget,
   CadIntersection,
@@ -235,6 +237,26 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
   }
 
   /**
+   * Gets whether CAD shadows are currently enabled.
+   * @beta
+   */
+  public get shadowsEnabled(): boolean {
+    return this.revealManager.shadowsEnabled;
+  }
+
+  /**
+   * Enables or disables CAD shadows at runtime, along with the world-space sun shading
+   * that matches them. Turning shadows on changes the CAD look even where no shadow is
+   * cast, including ghosted nodes. The GPU resources are allocated the first time shadows
+   * are enabled.
+   * @beta
+   */
+  public set shadowsEnabled(enabled: boolean) {
+    this.revealManager.shadowsEnabled = enabled;
+    this.requestRedraw();
+  }
+
+  /**
    * Returns the point cloud budget. The budget is shared between all loaded
    * point cloud models.
    */
@@ -360,17 +382,20 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
         this._activeCameraManager,
         this._mouseHandler,
         this._events.beforeSceneRendered,
-        options.hasEventListeners,
         {
-          platformMaxPointsSize: getMaxPointSize(this._renderer),
-          enableHtmlClusters: options.enableHtmlClusters ?? false,
-          htmlClusterOptions: {
-            clusterFadeStartDistance: options.htmlClusterOptions?.fadeStartDistance,
-            clusterFadeEndDistance: options.htmlClusterOptions?.fadeEndDistance,
-            clusterDistanceThreshold: options.htmlClusterOptions?.clusterDistanceThreshold,
-            maxOctreeDepth: options.htmlClusterOptions?.maxOctreeDepth
-          },
-          enableFloorIcons: options.enableFloorIcons ?? false
+          hasEventListeners: options.hasEventListeners,
+          dragMode: options.image360DragMode,
+          iconsOptions: {
+            platformMaxPointsSize: getMaxPointSize(this._renderer),
+            enableHtmlClusters: options.enableHtmlClusters ?? false,
+            htmlClusterOptions: {
+              clusterFadeStartDistance: options.htmlClusterOptions?.fadeStartDistance,
+              clusterFadeEndDistance: options.htmlClusterOptions?.fadeEndDistance,
+              clusterDistanceThreshold: options.htmlClusterOptions?.clusterDistanceThreshold,
+              maxOctreeDepth: options.htmlClusterOptions?.maxOctreeDepth
+            },
+            enableFloorIcons: options.enableFloorIcons ?? false
+          }
         }
       );
     }
@@ -426,6 +451,7 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     this._onContextRestored = () => {
       setRenderContextLost(false);
       this.revealManager.requestRedraw();
+      this.revealManager.pickCacheInvalidator.request();
     };
 
     this.canvas.addEventListener('webglcontextlost', this._onContextLost);
@@ -509,6 +535,7 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
 
     this._unsubsribeOnLoading();
     this._activeCameraManager.dispose();
+    this._pickingHandler.dispose();
     this.revealManager.dispose();
     this._image360ApiHelper?.dispose();
     this.domElement.removeChild(this.canvas);
@@ -721,6 +748,7 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
    */
   setCameraManager(cameraManager: CameraManager): void {
     this._activeCameraManager.setActiveCameraManager(cameraManager);
+    this._image360ApiHelper?.onCameraManagerChanged();
     this.requestRedraw();
   }
 
@@ -783,7 +811,7 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
       switch (type) {
         case 'cad':
           assert(isClassicIdentifier(options));
-          return this.addCadModelWithSequencer(options, modelLoadSequencer);
+          return this.addCadModelWithSequencer(options, modelLoadSequencer, { modelId, revisionId });
         case 'pointcloud':
           return this.addPointCloudModelWithSequencer(
             { ...options, classicModelRevisionId: { modelId, revisionId } },
@@ -818,12 +846,14 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
 
   private async addCadModelWithSequencer<T extends DataSourceType>(
     options: AddModelOptions<T>,
-    modelLoadSequencer: SequencerFunction<void>
+    modelLoadSequencer: SequencerFunction<void>,
+    classicModelRevisionId?: { modelId: number; revisionId: number }
   ): Promise<CogniteCadModel> {
     try {
       const nodesApiClient = this._dataSource.getNodesApiClient();
 
-      const { modelId, revisionId } = await getModelAndRevisionId(options, this._cdfSdkClient);
+      const { modelId, revisionId } =
+        classicModelRevisionId ?? (await getModelAndRevisionId(options, this._cdfSdkClient));
 
       const cadNode = await this._revealManagerHelper.addCadModel({
         ...options,
@@ -958,6 +988,32 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
    */
   getActive360ImageInfo(): Image360WithCollection<DataSourceT> | undefined {
     return this._image360ApiHelper?.getCurrentlyEnteredImageInfo();
+  }
+
+  /**
+   * Returns the drag mode used for the current and subsequent 360 images.
+   * Throws if the viewer is not connected to Cognite Data Fusion.
+   * @beta
+   */
+  getImage360DragMode(): Image360DragMode {
+    if (this._cdfSdkClient === undefined || this._image360ApiHelper === undefined) {
+      throw new Error('Getting the 360 image drag mode is only supported when connecting to Cognite Data Fusion');
+    }
+    return this._image360ApiHelper.getImage360DragMode();
+  }
+
+  /**
+   * Sets the drag mode for the current and subsequent 360 images.
+   * Does not affect camera controls outside 360 images.
+   * Throws if the viewer is not connected to Cognite Data Fusion.
+   * @param mode How dragging the panorama moves the camera.
+   * @beta
+   */
+  setImage360DragMode(mode: Image360DragMode): void {
+    if (this._cdfSdkClient === undefined || this._image360ApiHelper === undefined) {
+      throw new Error('Setting the 360 image drag mode is only supported when connecting to Cognite Data Fusion');
+    }
+    this._image360ApiHelper.setImage360DragMode(mode);
   }
 
   /**
@@ -1152,6 +1208,8 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
 
   /**
    * Add a CustomObject to the viewer.
+   * Meshes in the custom object can use {@link CustomObjectEffectMaterial}, which supports
+   * effects specific to custom objects.
    * @param customObject
    * @example
    * ```js
@@ -1162,6 +1220,13 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
    * const customObject = CustomObject(sphere);
    * customObject.isPartOfBoundingBox = false;
    * viewer.addCustomObject(customObject);
+   *
+   * // Ground plane that receives CAD shadows and texture variation
+   * const groundMaterial = new CustomObjectEffectMaterial('#ffffff', texture);
+   * groundMaterial.setReceivesShadow(true);
+   * groundMaterial.setTextureVariation('hexTiling');
+   * const plane = new Mesh(new PlaneGeometry(100, 100), groundMaterial);
+   * viewer.addCustomObject(CustomObject(plane));
    * ```
    * @beta
    */
@@ -1722,7 +1787,7 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
    * @param options
    * @param options.stopOnHitting360Icon
    * @param options.predicate Check whether a CustomObject should be intersected.
-   * @param options.forceWindowedPick Skip point-cloud full-frame pick caching for this call.
+   * @param options.forceWindowedPick Skip point cloud and CAD full-frame pick caching for this call.
    * @returns A promise that if there was an intersection then return the intersection object - otherwise it
    * returns `null` if there were no intersections.
    * @beta
@@ -1921,7 +1986,10 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
       customObject.beforeRender(camera);
     });
     this.revealManager.render(camera);
-    this._pointCloudPickingHandler.invalidatePickCache();
+    if (this.revealManager.pickCacheInvalidator.consume()) {
+      this._pointCloudPickingHandler.invalidatePickCache();
+      this._pickingHandler.invalidatePickCache();
+    }
     this.revealManager.resetRedraw();
     this._image360ApiHelper?.resetRedraw();
     this._clippingNeedsUpdate = false;
@@ -1980,17 +2048,16 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
       }
     }
     {
-      // Do not refresh renderer when CAD picking is active as it would create a bleed through during TreeIndex computing.
-      this._forceStopRendering = true;
-
       const cadModels = this.getModels('cad');
       const cadNodes = cadModels.map(x => x.cadNode);
-      const cadResults = await this._pickingHandler.intersectCadNodes(
-        cadNodes,
-        input,
-        options?.asyncCADIntersection ?? true
-      );
-      this._forceStopRendering = false;
+      // Do not refresh the renderer while a CAD pick hides models, as the frame would show them missing.
+      // A pick that renders all the models together does not hide any, so the viewer keeps rendering.
+      this._forceStopRendering = this._pickingHandler.hidesModelsWhilePicking(cadNodes);
+      const cadResults = await this._pickingHandler
+        .intersectCadNodes(cadNodes, input, options?.asyncCADIntersection ?? true)
+        .finally(() => {
+          this._forceStopRendering = false;
+        });
 
       if (cadResults.length > 0) {
         const result = cadResults[0]; // Nearest intersection
@@ -2201,6 +2268,7 @@ function createRevealManagerOptions(viewerOptions: Cognite3DViewerOptions, devic
 
   const revealOptions: RevealOptions = {
     continuousModelStreaming: viewerOptions.continuousModelStreaming,
+    enableShadows: viewerOptions.enableShadows ?? false,
     outputRenderTarget,
     rendererResolutionThreshold: resolutionCap,
     internal: {}

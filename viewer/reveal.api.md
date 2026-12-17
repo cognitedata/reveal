@@ -14,6 +14,7 @@ import { Camera } from 'three';
 import { CogniteClient } from '@cognite/sdk';
 import { CogniteInternalId } from '@cognite/sdk';
 import { Color } from 'three';
+import { ColorRepresentation } from 'three';
 import { EventDispatcher } from 'three';
 import { IdEither } from '@cognite/sdk';
 import { ListResponse } from '@cognite/sdk';
@@ -24,6 +25,7 @@ import { OrthographicCamera } from 'three';
 import { PerspectiveCamera } from 'three';
 import { Plane } from 'three';
 import { Quaternion } from 'three';
+import { RawShaderMaterial } from 'three';
 import { Raycaster } from 'three';
 import { Texture } from 'three';
 import { Vector2 } from 'three';
@@ -274,6 +276,12 @@ export type CadModelBudget = {
     readonly maximumRenderCost: number;
 };
 
+// @public @deprecated
+export const CadShadowReceiverForCustomObjectMaterial: typeof CustomObjectEffectMaterial;
+
+// @public @deprecated
+export type CadShadowReceiverForCustomObjectMaterial = CustomObjectEffectMaterial;
+
 // @public
 export const CAMERA_MANAGER_EVENT_TYPE_LIST: readonly ["cameraChange", "cameraStop"];
 
@@ -492,6 +500,8 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     // @deprecated
     getClippingPlanes(): Plane[];
     getGlobalClippingPlanes(): Plane[];
+    // @beta
+    getImage360DragMode(): Image360DragMode;
     getIntersectionFromPixel(offsetX: number, offsetY: number): Promise<null | Intersection<DataSourceT>>;
     getNormalizedPixelCoordinates(pixelCoords: Vector2): Vector2;
     getPixelCoordinatesFromEvent(event: PointerEvent | WheelEvent): Vector2;
@@ -550,9 +560,14 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     // @deprecated
     setClippingPlanes(clippingPlanes: Plane[]): void;
     setGlobalClippingPlanes(clippingPlanes: Plane[]): void;
+    // @beta
+    setImage360DragMode(mode: Image360DragMode): void;
     setLogLevel(level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'silent' | 'none'): void;
     setResolutionOptions(options: ResolutionOptions): void;
     setViewState(state: ViewerState): Promise<void>;
+    // @beta
+    get shadowsEnabled(): boolean;
+    set shadowsEnabled(enabled: boolean);
     worldToScreen(point: Vector3, normalize?: boolean): Vector2 | null;
 }
 
@@ -567,8 +582,12 @@ export interface Cognite3DViewerOptions {
     enableFloorIcons?: boolean;
     enableHtmlClusters?: boolean;
     // @beta
+    enableShadows?: boolean;
+    // @beta
     hasEventListeners?: boolean;
     htmlClusterOptions?: HtmlClusterOptions;
+    // @beta
+    image360DragMode?: Image360DragMode;
     loadingIndicatorStyle?: {
         placement: 'topLeft' | 'topRight' | 'bottomLeft' | 'bottomRight';
         opacity: number;
@@ -847,6 +866,7 @@ export class CustomObject implements ICustomObject {
     get isPartOfBoundingBox(): boolean;
     set isPartOfBoundingBox(value: boolean);
     get object(): Object3D;
+    // @deprecated
     get receiveShadow(): boolean;
     set receiveShadow(value: boolean);
     get shouldPick(): boolean;
@@ -855,6 +875,19 @@ export class CustomObject implements ICustomObject {
     set shouldPickBoundingBox(value: boolean);
     get useDepthTest(): boolean;
     set useDepthTest(value: boolean);
+}
+
+// @public
+export class CustomObjectEffectMaterial extends RawShaderMaterial {
+    constructor(color?: ColorRepresentation, diffuseTexture?: Texture | null);
+    get receivesShadow(): boolean;
+    setColor(color: ColorRepresentation): void;
+    setDiffuseTexture(texture: Texture | null): void;
+    // @deprecated
+    setMap(map: Texture | null): void;
+    setReceivesShadow(receivesShadow: boolean): void;
+    setTextureVariation(type: TextureVariationType): void;
+    get textureVariation(): TextureVariationType;
 }
 
 // @beta
@@ -1235,6 +1268,7 @@ export interface ICustomObject {
     intersectIfCloser(intersectInput: CustomObjectIntersectInput, closestDistance: number | undefined): undefined | CustomObjectIntersection;
     get isPartOfBoundingBox(): boolean;
     get object(): Object3D;
+    // @deprecated
     readonly receiveShadow?: boolean;
     get shouldPick(): boolean;
     get shouldPickBoundingBox(): boolean;
@@ -1389,6 +1423,9 @@ export type Image360CoreDataModelIdentifier = {
 export type Image360DataModelIdentifier = Image360BaseIdentifier & {
     source?: 'dm' | 'cdm';
 };
+
+// @beta
+export type Image360DragMode = 'rotateCamera' | 'dragImage';
 
 // @public
 export type Image360EnteredDelegate<T extends DataSourceType = ClassicDataSourceType> = (image360: Image360<T>, revision: Image360Revision<T>) => void;
@@ -2119,6 +2156,9 @@ export class StyledPointCloudVolumeCollection<T extends DataSourceType> {
 
 // @public (undocumented)
 export type SupportedModelTypes = 'pointcloud' | 'cad';
+
+// @public
+export type TextureVariationType = 'none' | 'hexTiling' | 'waterTiling';
 
 // @public
 export type TimelineDateUpdateDelegate = (event: {

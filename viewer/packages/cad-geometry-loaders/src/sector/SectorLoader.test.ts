@@ -18,9 +18,11 @@ import { SectorLoader } from './SectorLoader';
 import type { IMock } from 'moq.ts';
 import { Mock } from 'moq.ts';
 import { Log } from '@reveal/logger';
+import { DeferredPromise } from '@reveal/utilities';
 import type { LogLevelNumbers } from 'loglevel';
 import type { CadNode } from '@reveal/cad-model';
 
+import type { Mock as ViMock } from 'vitest';
 import { vi } from 'vitest';
 
 describe('SectorLoader', () => {
@@ -29,7 +31,7 @@ describe('SectorLoader', () => {
   let stateHandler: ModelStateHandler;
   let loader: SectorLoader;
   let collectStatisticsCallback: () => void;
-  let progressCallback: () => void;
+  let progressCallback: ViMock<(loaded: number, scheduled: number, culled: number) => void>;
   let model: CadModelMetadata;
   let input: DetermineSectorsPayload;
   let cadNodeMock: IMock<CadNode>;
@@ -46,6 +48,10 @@ describe('SectorLoader', () => {
     Log.setLevel(currentLogLevel);
   });
 
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     culler = new StubSectorCuller();
     repository = new StubRepository();
@@ -60,6 +66,8 @@ describe('SectorLoader', () => {
       .returns(true)
       .setup(p => p.loadSector)
       .returns(value => repository.loadSector(value))
+      .setup(p => p.releaseUnusedSector)
+      .returns(sector => repository.releaseUnusedSector(sector))
       .setup(p => p.clippingPlanes)
       .returns([]);
 
@@ -131,6 +139,223 @@ describe('SectorLoader', () => {
     expect(updateStateFn).toHaveBeenCalledTimes(model.scene.sectorCount - 1);
   });
 
+  test('loadSectors starts the next batch before the slowest download of the previous batch completes', async () => {
+    // Arrange
+    const downloads = createControlledDownloads();
+    const loading = asyncIteratorToArray(loader.loadSectors({ ...input, models: [downloads.cadNode] }));
+    await downloads.settle();
+    expect(downloads.requestedSectorIds).toHaveLength(20);
+
+    // Act
+    const [slowestSectorId] = downloads.requestedSectorIds;
+    downloads.completeAllExcept(slowestSectorId);
+    await downloads.settle();
+
+    // Assert
+    expect(downloads.requestedSectorIds).toHaveLength(downloads.sectorCount);
+    await downloads.completeAll();
+    expect(await loading).toHaveLength(downloads.sectorCount);
+  });
+
+  test('loadSectors does not start queued downloads from a previous load once a new load starts', async () => {
+    // Arrange
+    const downloads = createControlledDownloads();
+    const firstLoading = asyncIteratorToArray(loader.loadSectors({ ...input, models: [downloads.cadNode] }));
+    await downloads.settle();
+
+    // Act
+    const secondLoading = asyncIteratorToArray(loader.loadSectors(input));
+    await downloads.completeAll();
+
+    // Assert
+    expect(await secondLoading).toHaveLength(model.scene.sectorCount);
+    expect(await firstLoading).toHaveLength(0);
+    expect(downloads.requestedSectorIds).toHaveLength(20);
+  });
+
+  test('loadSectors does not report progress from a previous load once a new load starts', async () => {
+    // Arrange
+    const downloads = createControlledDownloads();
+    const firstLoading = asyncIteratorToArray(loader.loadSectors({ ...input, models: [downloads.cadNode] }));
+    await downloads.settle();
+
+    // Act
+    const secondLoading = asyncIteratorToArray(loader.loadSectors(input));
+    progressCallback.mockClear();
+    await downloads.completeAll();
+    await Promise.all([firstLoading, secondLoading]);
+
+    // Assert: sectors are reported as loaded by the consumer of the loader, so the loader itself reports none
+    const loadedCounts = progressCallback.mock.calls.map(([loaded]) => loaded);
+    expect(loadedCounts.every(loaded => loaded === 0)).toBe(true);
+  });
+
+  test('loadSectors lets progress complete when a load is superseded by a new load', async () => {
+    // Arrange
+    const downloads = createControlledDownloads();
+    // Like CadManager, report each yielded sector as loaded once it has been consumed
+    const consume = async (loading: AsyncIterable<ConsumedSector>) => {
+      for await (const _ of loading) {
+        loader.reportNewSectorsLoaded(1);
+      }
+    };
+    const firstLoading = consume(loader.loadSectors({ ...input, models: [downloads.cadNode] }));
+    await downloads.settle();
+
+    // Act
+    const secondLoading = consume(loader.loadSectors(input));
+    await downloads.completeAll();
+    await Promise.all([firstLoading, secondLoading]);
+
+    // Assert
+    const lastProgress = progressCallback.mock.lastCall;
+    if (lastProgress === undefined) {
+      throw new Error('Expected progress to be reported');
+    }
+    const [loaded, scheduled] = lastProgress;
+    expect(loaded).toBe(scheduled);
+  });
+
+  test('loadSectors releases sectors that finish downloading after their load is superseded', async () => {
+    // Arrange
+    const downloads = createControlledDownloads();
+    const firstLoading = asyncIteratorToArray(loader.loadSectors({ ...input, models: [downloads.cadNode] }));
+    await downloads.settle();
+    const inFlightSectorIds = [...downloads.requestedSectorIds];
+
+    // Act
+    const secondLoading = asyncIteratorToArray(loader.loadSectors(input));
+    await downloads.completeAll();
+    await Promise.all([firstLoading, secondLoading]);
+    await downloads.settle();
+
+    // Assert
+    expect(new Set(downloads.releasedSectorIds)).toEqual(new Set(inFlightSectorIds));
+    expect(downloads.releasedSectorIds).toHaveLength(inFlightSectorIds.length);
+  });
+
+  test('loadSectors does not release downloads that the superseding load yields', async () => {
+    // Arrange
+    const downloads = createControlledDownloads();
+    const loadInput = { ...input, models: [downloads.cadNode] };
+    const firstLoading = asyncIteratorToArray(loader.loadSectors(loadInput));
+    await downloads.settle();
+
+    // Act: the new load wants the same sectors, so it reuses the downloads in flight
+    const secondLoading = asyncIteratorToArray(loader.loadSectors(loadInput));
+    await downloads.completeAll();
+    const [, secondResult] = await Promise.all([firstLoading, secondLoading]);
+    await downloads.settle();
+
+    // Assert
+    expect(secondResult).toHaveLength(downloads.sectorCount);
+    expect(downloads.releasedSectorIds).toHaveLength(0);
+  });
+
+  test('loadSectors releases a download shared by two models of the same load once', async () => {
+    // Arrange: the same model twice, so both entries share the downloads
+    const downloads = createControlledDownloads();
+    const firstLoading = asyncIteratorToArray(
+      loader.loadSectors({ ...input, models: [downloads.cadNode, downloads.cadNode] })
+    );
+    await downloads.settle();
+    const inFlightSectorIds = [...downloads.requestedSectorIds];
+
+    // Act
+    const secondLoading = asyncIteratorToArray(loader.loadSectors(input));
+    await downloads.completeAll();
+    await Promise.all([firstLoading, secondLoading]);
+    await downloads.settle();
+
+    // Assert
+    expect(new Set(downloads.releasedSectorIds)).toEqual(new Set(inFlightSectorIds));
+    expect(downloads.releasedSectorIds).toHaveLength(inFlightSectorIds.length);
+  });
+
+  test('loadSectors does not release a download that a later load claims while it is in flight', async () => {
+    // Arrange: the first load is superseded and stops while its slowest download is still in flight
+    const downloads = createControlledDownloads();
+    const loadInput = { ...input, models: [downloads.cadNode] };
+    const firstLoading = asyncIteratorToArray(loader.loadSectors(loadInput));
+    await downloads.settle();
+    const [slowestSectorId] = downloads.requestedSectorIds;
+    const supersedingLoading = asyncIteratorToArray(loader.loadSectors(input));
+    downloads.completeAllExcept(slowestSectorId);
+    await downloads.settle();
+    await Promise.all([firstLoading, supersedingLoading]);
+
+    // Act: a later load wants the slowest sector again and reuses its download
+    const laterLoading = asyncIteratorToArray(loader.loadSectors(loadInput));
+    await downloads.completeAll();
+    const laterResult = await laterLoading;
+    await downloads.settle();
+
+    // Assert
+    expect(laterResult.map(sector => sector.metadata.id)).toContain(slowestSectorId);
+    expect(downloads.releasedSectorIds).not.toContain(slowestSectorId);
+  });
+
+  test('loadSectors does not release a queued download that starts and is then claimed by the superseding load', async () => {
+    // Arrange: the first load fills every download slot, so the rest of its sectors wait in the queue
+    const downloads = createControlledDownloads();
+    const loadInput = { ...input, models: [downloads.cadNode] };
+    const firstLoading = asyncIteratorToArray(loader.loadSectors(loadInput));
+    await downloads.settle();
+    const [firstSectorId, secondSectorId] = downloads.requestedSectorIds;
+    const inFlightCount = downloads.requestedSectorIds.length;
+
+    // A slot frees up, so the first queued sector starts downloading
+    downloads.complete(firstSectorId);
+    await downloads.settle();
+    const startedFromQueueSectorId = downloads.requestedSectorIds[inFlightCount];
+
+    // Act: the new load reuses that download, then the first load stops before the download completes
+    const secondLoading = asyncIteratorToArray(loader.loadSectors(loadInput));
+    await downloads.settle();
+    downloads.complete(secondSectorId);
+    await downloads.settle();
+    downloads.complete(startedFromQueueSectorId);
+    await downloads.settle();
+    await downloads.completeAll();
+    const [, secondResult] = await Promise.all([firstLoading, secondLoading]);
+    await downloads.settle();
+
+    // Assert
+    expect(secondResult.map(sector => sector.metadata.id)).toContain(startedFromQueueSectorId);
+    expect(downloads.releasedSectorIds).not.toContain(startedFromQueueSectorId);
+  });
+
+  test('loadSectors stops a batch that is still being culled when the consumer stops iterating', async () => {
+    // Arrange
+    const downloads = createControlledDownloads();
+    const secondBatchCulling = new DeferredPromise<WantedSector[]>();
+    vi.spyOn(culler, 'filterSectorsToLoad')
+      .mockImplementationOnce(async (_, batch) => batch)
+      .mockImplementationOnce(() => secondBatchCulling);
+    const takeFirstSector = async () => {
+      for await (const sector of loader.loadSectors({ ...input, models: [downloads.cadNode] })) {
+        return sector.metadata.id;
+      }
+    };
+
+    // Act
+    const firstSectorId = takeFirstSector();
+    await downloads.settle();
+    const firstBatchSectorIds = [...downloads.requestedSectorIds];
+    await downloads.completeAll();
+    const yieldedSectorId = await firstSectorId;
+    secondBatchCulling.resolve(
+      downloads.wantedSectors.filter(sector => !firstBatchSectorIds.includes(sector.metadata.id))
+    );
+    await downloads.settle();
+
+    // Assert
+    const expectedReleasedIds = firstBatchSectorIds.filter(id => id !== yieldedSectorId);
+    expect(downloads.requestedSectorIds).toEqual(firstBatchSectorIds);
+    expect(new Set(downloads.releasedSectorIds)).toEqual(new Set(expectedReleasedIds));
+    expect(downloads.releasedSectorIds).toHaveLength(expectedReleasedIds.length);
+  });
+
   test('loadSectors marks sectors with errors as discarded', async () => {
     // Arrange
     let first = true;
@@ -147,6 +372,8 @@ describe('SectorLoader', () => {
           return Promise.reject('Could not load sector');
         } else return repository.loadSector(value);
       })
+      .setup(p => p.releaseUnusedSector)
+      .returns(sector => repository.releaseUnusedSector(sector))
       .setup(p => p.clippingPlanes)
       .returns([]);
 
@@ -159,7 +386,94 @@ describe('SectorLoader', () => {
     const discarded = result.filter(x => x.levelOfDetail === LevelOfDetail.Discarded);
     expect(discarded.length).toBe(1);
   });
+
+  function createControlledDownloads(): ControlledDownloads {
+    vi.useFakeTimers();
+    const downloads = new ControlledDownloads();
+    stateHandler.addModel(downloads.model.modelIdentifier.revealInternalId);
+    return downloads;
+  }
 });
+
+/**
+ * A model with more sectors than fit in one batch, whose downloads only complete when the test says so.
+ */
+class ControlledDownloads {
+  readonly model = createCadModelMetadata(9, generateV9SectorTree(3, 5)); // 31 sectors
+  readonly cadNode: CadNode;
+  private readonly _downloads = new Map<number, { sector: WantedSector; download: DeferredPromise<ConsumedSector> }>();
+  private readonly _completed = new Set<number>();
+  /** Sectors whose cache reference the loader released because no load yielded them */
+  readonly releasedSectorIds: number[] = [];
+
+  constructor() {
+    this.cadNode = new Mock<CadNode>()
+      .setup(p => p.cadModelMetadata)
+      .returns(this.model)
+      .setup(p => p.visible)
+      .returns(true)
+      .setup(p => p.loadSector)
+      .returns(sector => {
+        const download = new DeferredPromise<ConsumedSector>();
+        this._downloads.set(sector.metadata.id, { sector, download });
+        this._completed.delete(sector.metadata.id);
+        return download;
+      })
+      .setup(p => p.releaseUnusedSector)
+      .returns(sector => {
+        // Discarded sectors (e.g. dropped from the download queue) hold no cache reference
+        if (sector.levelOfDetail === LevelOfDetail.Detailed) {
+          this.releasedSectorIds.push(sector.metadata.id);
+        }
+      })
+      .setup(p => p.clippingPlanes)
+      .returns([])
+      .object();
+  }
+
+  get sectorCount(): number {
+    return this.model.scene.sectorCount;
+  }
+
+  get wantedSectors(): WantedSector[] {
+    return this.model.scene.getAllSectors().map(sector => createWantedSector(this.model, sector));
+  }
+
+  /** Ids of the sectors the loader has started downloading so far. */
+  get requestedSectorIds(): number[] {
+    return [...this._downloads.keys()];
+  }
+
+  /** Lets everything that can progress without a download completing do so. Requires fake timers. */
+  async settle(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  complete(sectorId: number): void {
+    this.completePending(id => id === sectorId);
+  }
+
+  completeAllExcept(sectorId: number): void {
+    this.completePending(id => id !== sectorId);
+  }
+
+  /** Completes every download, including those the loader only starts once earlier ones complete. */
+  async completeAll(): Promise<void> {
+    do {
+      this.completePending(() => true);
+      await this.settle();
+    } while (this._completed.size < this._downloads.size);
+  }
+
+  private completePending(shouldComplete: (sectorId: number) => boolean): void {
+    for (const [id, { sector, download }] of this._downloads) {
+      if (!this._completed.has(id) && shouldComplete(id)) {
+        this._completed.add(id);
+        download.resolve(createConsumedSector(sector));
+      }
+    }
+  }
+}
 
 class StubRepository implements SectorRepository {
   loadSectorCallback: (sector: WantedSector) => ConsumedSector;
@@ -174,6 +488,7 @@ class StubRepository implements SectorRepository {
   clearCache(): void {}
   setCacheSize(_sectorCount: number): void {}
   dereferenceSector(_modelIdentifier: ModelIdentifier, _sectorId: number): void {}
+  releaseUnusedSector(_sector: ConsumedSector): void {}
 }
 
 class StubSectorCuller implements SectorCuller {
