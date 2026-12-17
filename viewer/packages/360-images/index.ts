@@ -17,7 +17,12 @@ export { Image360CollectionFactory } from './src/collection/Image360CollectionFa
 export { Image360Entity } from './src/entity/Image360Entity';
 export { Image360RevisionEntity } from './src/entity/Image360RevisionEntity';
 export type { Image360Visualization } from './src/entity/Image360Visualization';
-export type { Image360EnteredDelegate, Image360ExitedDelegate, HtmlClusterRendererOptions } from './src/types';
+export type {
+  Image360EnteredDelegate,
+  Image360ExitedDelegate,
+  Image360HoveredDelegate,
+  HtmlClusterRendererOptions
+} from './src/types';
 export type {
   Image360AnnotationAppearance,
   Image360AnnotationFilterOptions,

@@ -528,6 +528,8 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     off(event: 'sceneRendered', callback: SceneRenderedDelegate): void;
     // (undocumented)
     off(event: 'disposed', callback: DisposedDelegate): void;
+    // (undocumented)
+    off(event: 'image360Hovered', callback: Image360HoveredDelegate<DataSourceT>): void;
     on(event: 'disposed', callback: DisposedDelegate): void;
     // (undocumented)
     on(event: 'click' | 'hover', callback: PointerEventDelegate): void;
@@ -537,6 +539,7 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     on(event: 'cameraStop', callback: CameraStopDelegate): void;
     on(event: 'beforeSceneRendered', callback: BeforeSceneRenderedDelegate): void;
     on(event: 'sceneRendered', callback: SceneRenderedDelegate): void;
+    on(event: 'image360Hovered', callback: Image360HoveredDelegate<DataSourceT>): void;
     // @beta
     onClick360Images(event: PointerEvent): Promise<boolean>;
     // @beta
@@ -1432,6 +1435,9 @@ export type Image360EnteredDelegate<T extends DataSourceType = ClassicDataSource
 
 // @public
 export type Image360ExitedDelegate = () => void;
+
+// @public
+export type Image360HoveredDelegate<T extends DataSourceType = ClassicDataSourceType> = (image360: Image360<T> | undefined) => void;
 
 // @beta
 export type Image360IconIntersection<T extends DataSourceType = DataSourceType> = {

@@ -16,6 +16,7 @@ import type {
   Image360CollectionSourceType,
   Image360IconIntersectionData,
   Image360ClusterIntersectionData,
+  Image360HoveredDelegate,
   Image360Provider
 } from '@reveal/360-images';
 import {
@@ -45,14 +46,8 @@ import {
   isFdm360ImageCollectionIdentifier,
   createCdf360ImageAnnotationCache
 } from '@reveal/data-providers';
-import type {
-  BeforeSceneRenderedDelegate,
-  EventTrigger,
-  InputHandler,
-  PointerEventData,
-  SceneHandler
-} from '@reveal/utilities';
-import { determineCurrentDevice, getNormalizedPixelCoordinates, WaitCursor } from '@reveal/utilities';
+import type { BeforeSceneRenderedDelegate, InputHandler, PointerEventData, SceneHandler } from '@reveal/utilities';
+import { determineCurrentDevice, EventTrigger, getNormalizedPixelCoordinates, WaitCursor } from '@reveal/utilities';
 import type { CameraManager, ProxyCameraManager } from '@reveal/camera-manager';
 import { FlexibleCameraManager, isDefaultCameraManager, StationaryCameraManager } from '@reveal/camera-manager';
 import { MetricsLogger } from '@reveal/metrics';
@@ -76,6 +71,7 @@ export class Image360ApiHelper<DataSourceT extends DataSourceType> {
   private readonly _hasEventListeners: boolean;
   private readonly _inputHandler?: InputHandler;
   private readonly _history = new Image360History();
+  private readonly _image360HoveredEvent = new EventTrigger<Image360HoveredDelegate<DataSourceT>>();
 
   private readonly _interactionState: {
     currentImage360Hovered?: Image360Entity<DataSourceT>;
@@ -145,6 +141,14 @@ export class Image360ApiHelper<DataSourceT extends DataSourceType> {
   public readonly onHover = (event: PointerEvent): void => this.setHoverIconOnIntersect(event.offsetX, event.offsetY);
   public readonly onPointerLeave = (): void => this.clearHoverIntersection();
   public readonly onClick = (event: PointerEventData): Promise<boolean> => this.enter360ImageOnIntersect(event);
+
+  public on(_event: 'image360Hovered', callback: Image360HoveredDelegate<DataSourceT>): void {
+    this._image360HoveredEvent.subscribe(callback);
+  }
+
+  public off(_event: 'image360Hovered', callback: Image360HoveredDelegate<DataSourceT>): void {
+    this._image360HoveredEvent.unsubscribe(callback);
+  }
 
   // Tracks the camera pose as of the last hover check, so the per-render hover recheck
   // below can be skipped when neither the pointer nor the camera has moved since - see
@@ -724,6 +728,7 @@ export class Image360ApiHelper<DataSourceT extends DataSourceType> {
   }
 
   public dispose(): void {
+    this._image360HoveredEvent.unsubscribeAll();
     this.clearHoverIntersection();
     this._onBeforeSceneRenderedEvent.unsubscribe(this.updateHoverStateOnRenderHandler);
     this._onBeforeSceneRenderedEvent.unsubscribe(this.onBeforeRender);
@@ -947,22 +952,28 @@ export class Image360ApiHelper<DataSourceT extends DataSourceType> {
       this._image360Facade.setHoverIconVisibilityForEntity(entity, true);
       entity.icon.selected = true;
       this._debouncePreLoad(entity);
-    } else {
-      if (!this._image360Facade.hideAllHoverIcons() && clusterIntersection === undefined) {
-        this._interactionState.currentImage360Hovered = undefined;
-        return;
-      }
+      this._needsRedraw = true;
+    } else if (this._image360Facade.hideAllHoverIcons() || clusterIntersection !== undefined) {
+      this._needsRedraw = true;
     }
-    this._needsRedraw = true;
-    this._interactionState.currentImage360Hovered = entity;
+    this.updateHoveredImage(entity);
   }
 
   clearHoverIntersection(): void {
     this._interactionState.lastMousePosition = undefined;
-    this._interactionState.currentImage360Hovered = undefined;
     this._image360Facade.allIconsSelected = false;
     this._image360Facade.hideAllHoverIcons();
     this._needsRedraw = true;
+    this.updateHoveredImage(undefined);
+  }
+
+  private updateHoveredImage(entity: Image360Entity<DataSourceT> | undefined): void {
+    if (entity === this._interactionState.currentImage360Hovered) {
+      return;
+    }
+
+    this._interactionState.currentImage360Hovered = entity;
+    this._image360HoveredEvent.fire(entity);
   }
 
   private async exit360ImageByTween(): Promise<boolean> {

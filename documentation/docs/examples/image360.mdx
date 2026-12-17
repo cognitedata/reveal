@@ -69,6 +69,39 @@ The `transform` property from `Image360` represents the world transformation (ro
 The `Image360Visualization` object has convenience functionality related to the visualization of the 360 image such as setting the opacity of the given 360 image.
 
 ## Events
+Use the viewer's `image360Hovered` event to show details about an individual 360 image icon without entering the panorama.
+The callback runs when the hovered image changes and receives `undefined` when the pointer leaves the icon without hovering another, including when it leaves the viewer.
+The event does not fire while the pointer moves within the same icon. To place a tooltip at the image, project the image position to screen coordinates and update it when the camera moves.
+
+```ts
+let hoveredImage: Image360 | undefined;
+
+const updateTooltip = () => {
+  if (hoveredImage === undefined) {
+    hideTooltip();
+    return;
+  }
+  const position = new THREE.Vector3().setFromMatrixPosition(hoveredImage.transform);
+  const screenPosition = viewer.worldToScreen(position);
+  if (screenPosition === null) {
+    hideTooltip();
+  } else {
+    showTooltip(hoveredImage.label ?? '360 image', screenPosition.x, screenPosition.y);
+  }
+};
+
+const onImage360Hovered = (image360: Image360 | undefined) => {
+  hoveredImage = image360;
+  updateTooltip();
+};
+viewer.on('image360Hovered', onImage360Hovered);
+viewer.on('cameraChange', updateTooltip);
+
+// Remove the listeners when the tooltip is no longer needed.
+viewer.off('image360Hovered', onImage360Hovered);
+viewer.off('cameraChange', updateTooltip);
+```
+
 The `Image360Collection` exposes events `image360Entered` and `image360Exited` for subscribing to enter & exit from 360 image mode. The `image360Entered` event is also triggered when the [revision](#historical-images) of an image is changed.
 Subscribing to the events can look like
 ```ts

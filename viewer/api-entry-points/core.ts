@@ -136,6 +136,7 @@ export type {
   Image360Collection,
   Image360EnteredDelegate,
   Image360ExitedDelegate,
+  Image360HoveredDelegate,
   Image360IconStyle,
   Image360AnnotationIntersection,
   Image360AnnotationAppearance,
