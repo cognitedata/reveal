@@ -27,6 +27,14 @@ export type Image360EnteredDelegate<T extends DataSourceType = ClassicDataSource
  */
 export type Image360ExitedDelegate = () => void;
 
+/**
+ * Delegate for changes to the hovered 360 image icon.
+ * Receives `undefined` when no 360 image icon is hovered.
+ */
+export type Image360HoveredDelegate<T extends DataSourceType = ClassicDataSourceType> = (
+  image360: Image360<T> | undefined
+) => void;
+
 export type Image360IconIntersectionData<T extends DataSourceType = DataSourceType> = {
   image360Collection: DefaultImage360Collection<T>;
   image360: Image360Entity<T>;

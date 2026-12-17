@@ -97,7 +97,8 @@ import type {
   Image360,
   Image360Revision,
   Image360RevisionEntity,
-  Image360AnnotationIntersection
+  Image360AnnotationIntersection,
+  Image360HoveredDelegate
 } from '@reveal/360-images';
 import { Image360ApiHelper } from '../../api-helpers/Image360ApiHelper';
 import html2canvas from 'html2canvas';
@@ -111,7 +112,14 @@ import type { Image360Action } from '@reveal/360-images/src/Image360Action';
 import { REVEAL_VERSION } from '../../version';
 
 type Cognite3DViewerEvents =
-  'click' | 'hover' | 'cameraChange' | 'cameraStop' | 'beforeSceneRendered' | 'sceneRendered' | 'disposed';
+  | 'click'
+  | 'hover'
+  | 'cameraChange'
+  | 'cameraStop'
+  | 'beforeSceneRendered'
+  | 'sceneRendered'
+  | 'disposed'
+  | 'image360Hovered';
 
 /**
  * @example
@@ -605,6 +613,19 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
    */
   on(event: 'sceneRendered', callback: SceneRenderedDelegate): void;
   /**
+   * Event that is triggered when the hovered 360 image icon changes.
+   * The callback receives `undefined` when no 360 image icon is hovered.
+   * The event is not triggered for pointer movement within the same icon; subscribe to `'hover'` to track the pointer.
+   * Only supported when connected to Cognite Data Fusion.
+   * @example
+   * ```js
+   * viewer.on('image360Hovered', image360 => {
+   *   console.log(image360?.label);
+   * });
+   * ```
+   */
+  on(event: 'image360Hovered', callback: Image360HoveredDelegate<DataSourceT>): void;
+  /**
    * Add event listener to the viewer.
    * Call {@link Cognite3DViewer.off} to remove an event listener.
    * @param event
@@ -619,6 +640,7 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
       | BeforeSceneRenderedDelegate
       | SceneRenderedDelegate
       | DisposedDelegate
+      | Image360HoveredDelegate<DataSourceT>
   ): void {
     switch (event) {
       case 'hover':
@@ -644,6 +666,10 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
 
       case 'disposed':
         this._events.disposed.subscribe(callback as DisposedDelegate);
+        break;
+
+      case 'image360Hovered':
+        this._image360ApiHelper?.on(event, callback as Image360HoveredDelegate<DataSourceT>);
         break;
 
       default:
@@ -690,6 +716,13 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
    * ```
    */
   off(event: 'disposed', callback: DisposedDelegate): void;
+  /**
+   * @example
+   * ```js
+   * viewer.off('image360Hovered', onImage360Hovered);
+   * ```
+   */
+  off(event: 'image360Hovered', callback: Image360HoveredDelegate<DataSourceT>): void;
 
   /**
    * Remove event listener from the viewer.
@@ -706,6 +739,7 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
       | BeforeSceneRenderedDelegate
       | SceneRenderedDelegate
       | DisposedDelegate
+      | Image360HoveredDelegate<DataSourceT>
   ): void {
     switch (event) {
       case 'click':
@@ -731,6 +765,10 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
 
       case 'disposed':
         this._events.disposed.unsubscribe(callback as DisposedDelegate);
+        break;
+
+      case 'image360Hovered':
+        this._image360ApiHelper?.off(event, callback as Image360HoveredDelegate<DataSourceT>);
         break;
 
       default:

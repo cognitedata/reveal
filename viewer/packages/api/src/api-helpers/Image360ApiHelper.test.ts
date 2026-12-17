@@ -682,8 +682,8 @@ describe(Image360ApiHelper.name, () => {
       return { offsetX, offsetY } as PointerEvent;
     }
 
-    test('sets cursor to pointer when hovering over an icon', () => {
-      const mockIconData: Image360IconIntersectionData<DataSourceType> = {
+    function createIconIntersection(): Image360IconIntersectionData<DataSourceType> {
+      return {
         image360Collection: new Mock<DefaultImage360Collection<DataSourceType>>().object(),
         image360: new Mock<Image360Entity<DataSourceType>>()
           .setup(e => e.icon)
@@ -693,6 +693,8 @@ describe(Image360ApiHelper.name, () => {
               .returns(undefined)
               .setup(i => (i.selected = It.IsAny()))
               .returns(undefined)
+              .setup(i => i.updateHoverSpriteScale())
+              .returns(undefined)
               .object()
           )
           .setup(e => e.getMostRecentRevision())
@@ -701,18 +703,55 @@ describe(Image360ApiHelper.name, () => {
         point: new Vector3(0, 0, 0),
         distanceToCamera: 10
       };
+    }
+
+    test('reports changes to the hovered icon without extra picks or entering the image', () => {
+      helper.dispose();
+      ({ helper } = createTestHelper(domElement, sdk, 'mock', undefined, true));
+
+      const first = createIconIntersection();
+      const second = createIconIntersection();
+      const onHover = vi.fn();
+      helper.on('image360Hovered', onHover);
+      const enter = vi.spyOn(helper, 'enter360ImageInternal');
 
       const mockCollection = new Mock<DefaultImage360Collection<DataSourceType>>().object();
       vi.spyOn(Image360Facade.prototype, 'intersectCluster').mockReturnValue(undefined);
-      vi.spyOn(Image360Facade.prototype, 'intersect').mockReturnValue(mockIconData);
+      const intersect = vi.spyOn(Image360Facade.prototype, 'intersect').mockReturnValue(first);
       vi.spyOn(Image360Facade.prototype, 'setHoverIconVisibilityForEntity').mockReturnValue(undefined);
       vi.spyOn(Image360Facade.prototype, 'hideAllHoverIcons').mockReturnValue(false);
       vi.spyOn(Image360Facade.prototype, 'getCollectionContainingEntity').mockReturnValue(mockCollection);
       vi.spyOn(Image360Facade.prototype, 'preload').mockResolvedValue(undefined);
 
-      helper.onHover(makeHoverEvent());
-
+      helper.onHover(makeHoverEvent(10, 20));
       expect(domElement.style.cursor).toBe('pointer');
+      helper.onHover(makeHoverEvent(11, 21));
+
+      intersect.mockReturnValue(second);
+      helper.onHover(makeHoverEvent(30, 40));
+
+      intersect.mockReturnValue(undefined);
+      helper.onHover(makeHoverEvent(50, 60));
+      helper.onHover(makeHoverEvent(51, 61));
+
+      intersect.mockReturnValue(first);
+      helper.onHover(makeHoverEvent(70, 80));
+      domElement.dispatchEvent(new PointerEvent('pointerleave'));
+      domElement.dispatchEvent(new PointerEvent('pointerleave'));
+
+      expect(onHover.mock.calls).toEqual([
+        [first.image360],
+        [second.image360],
+        [undefined],
+        [first.image360],
+        [undefined]
+      ]);
+      expect(intersect).toHaveBeenCalledTimes(6);
+      expect(enter).not.toHaveBeenCalled();
+
+      helper.off('image360Hovered', onHover);
+      helper.onHover(makeHoverEvent(90, 100));
+      expect(onHover).toHaveBeenCalledTimes(5);
     });
 
     test('sets cursor to pointer when hovering over a cluster', () => {
