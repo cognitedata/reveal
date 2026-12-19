@@ -1702,7 +1702,7 @@ __metadata:
     "@docusaurus/core": 3.10.2
     "@docusaurus/preset-classic": 3.10.2
     "@docusaurus/remark-plugin-npm2yarn": 3.10.2
-    "@types/react": 19.3.3
+    "@types/react": 19.3.4
     "@uiw/codemirror-theme-material": 4.25.14
     "@uiw/react-codemirror": 4.25.14
     clsx: 2.1.1
@@ -4502,12 +4502,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/react@npm:*, @types/react@npm:19.3.3":
+"@types/react@npm:*":
   version: 19.3.3
   resolution: "@types/react@npm:19.3.3"
   dependencies:
     csstype: ^3.2.2
   checksum: 9be36f93a7334a6a3e0efec5aa600ea3ef85a553687eae7b7f644f80dc90ff376c5483ea1d4474bfce55873ceb07171348bce52178c6c7a7cea70d9549ec93c7
+  languageName: node
+  linkType: hard
+
+"@types/react@npm:19.3.4":
+  version: 19.3.4
+  resolution: "@types/react@npm:19.3.4"
+  dependencies:
+    csstype: ^3.2.2
+  checksum: 7a072bcbf1f02b7f4a1353ede2e8717bec77fd0e194b0f26e9763d194f66485feeab9c711d532677fa6ebd191601045d554afb835541cfc7576743a9aec6aff8
   languageName: node
   linkType: hard
 
@@ -13681,9 +13690,9 @@ __metadata:
   linkType: hard
 
 "tar@npm:^8.0.2":
-  version: 8.1.8
-  resolution: "tar@npm:8.1.8"
-  checksum: 576e1c708ee40559eb1b87b402136eeea61c8692d496b48bca3cb2e40b64b0dc31bbe486ebe5cbc9676f90b3d8ccb950da7b3fed040d968d38108a7dd7a698c4
+  version: 8.1.10
+  resolution: "tar@npm:8.1.10"
+  checksum: 3c29f07495b13afcbc3d21c7c4dac54b9739543aa5f8ca74fd094c6502c081b59275ecb5a47ede8d613c08e915bce05a9d46e7a70a409ff28dbac98e7b1b054b
   languageName: node
   linkType: hard
 
