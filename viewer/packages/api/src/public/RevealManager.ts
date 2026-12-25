@@ -16,12 +16,14 @@ import type { SupportedModelTypes, LoadingState } from '@reveal/model-base';
 import type { CadManager, CadModelBudget } from '@reveal/cad-geometry-loaders';
 import type { NodeAppearanceProvider } from '@reveal/cad-styling';
 import type {
+  PointCloudBackend,
   RenderMode,
   RenderPipelineExecutor,
   CadMaterialManager,
   RenderPipelineProvider,
   ResizeHandler,
-  SettableRenderTarget
+  SettableRenderTarget,
+  WebGpuPointCloudStatistics
 } from '@reveal/rendering';
 import type { PickCacheInvalidator } from '@reveal/utilities';
 import { assertNever, EventTrigger } from '@reveal/utilities';
@@ -189,6 +191,18 @@ export class RevealManager {
 
   public set shadowsEnabled(enabled: boolean) {
     this._renderPipeline.shadowsEnabled = enabled;
+  }
+
+  public get pointCloudBackend(): PointCloudBackend {
+    return this._renderPipeline.pointCloudBackend ?? 'webgl2';
+  }
+
+  public async setPointCloudBackend(backend: PointCloudBackend): Promise<void> {
+    await this._renderPipeline.setPointCloudBackend?.(backend);
+  }
+
+  public get webGpuPointCloudStatistics(): WebGpuPointCloudStatistics | undefined {
+    return this._renderPipeline.webGpuPointCloudStatistics;
   }
 
   public get pointCloudBudget(): PointCloudBudget {

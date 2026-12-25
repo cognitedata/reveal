@@ -47,6 +47,13 @@ import pointCloudNormalizeVert from '../glsl/pointcloud/normalize.vert';
 import pointCloudFrag from '../glsl/pointcloud/pointcloud.frag';
 import pointCloudVert from '../glsl/pointcloud/pointcloud.vert';
 
+import webGpuPointCloudComputeWgsl from '../glsl/pointcloud/webgpu/pointcloudCompute.wgsl';
+import webGpuPointCloudJobsWgsl from '../glsl/pointcloud/webgpu/pointcloudJobs.wgsl';
+import webGpuPointCloudResolveWgsl from '../glsl/pointcloud/webgpu/pointcloudResolve.wgsl';
+import webGpuPointCloudTrianglesWgsl from '../glsl/pointcloud/webgpu/pointcloudTriangles.wgsl';
+import webGpuPackWgsl from '../glsl/pointcloud/webgpu/pack.wgsl';
+import webGpuUnpackFrag from '../glsl/pointcloud/webgpu/unpack.frag';
+
 import ssaoFrag from '../glsl/post-processing/pure-depth-ssao.frag';
 import ssaoVert from '../glsl/post-processing/passthrough.vert';
 
@@ -158,6 +165,28 @@ export const pointCloudShaders: PointCloudShaders = {
   pointcloud: {
     fragment: pointCloudFrag,
     vertex: pointCloudVert
+  }
+};
+
+/**
+ * WGSL shaders for drawing point clouds with WebGPU, and the GLSL shaders that bring the result into WebGL
+ */
+export const webGpuPointCloudShaders: {
+  jobs: string;
+  compute: string;
+  resolve: string;
+  triangles: string;
+  pack: string;
+  unpack: ShaderPair;
+} = {
+  jobs: webGpuPointCloudJobsWgsl,
+  compute: webGpuPointCloudComputeWgsl,
+  resolve: webGpuPointCloudResolveWgsl,
+  triangles: webGpuPointCloudTrianglesWgsl,
+  pack: webGpuPackWgsl,
+  unpack: {
+    fragment: webGpuUnpackFrag,
+    vertex: pointCloudNormalizeVert
   }
 };
 

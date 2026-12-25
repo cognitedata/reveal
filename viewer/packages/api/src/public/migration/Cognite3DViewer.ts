@@ -8,7 +8,7 @@ import viewerPackageJson from '../../../../../package.json' with { type: 'json' 
 import TWEEN from '@tweenjs/tween.js';
 import { pick } from 'lodash-es';
 
-import type { CustomObjectEffectMaterial } from '@reveal/rendering';
+import type { CustomObjectEffectMaterial, PointCloudBackend } from '@reveal/rendering';
 import { defaultRenderOptions } from '@reveal/rendering';
 
 import type {
@@ -50,6 +50,7 @@ import type {
   CadIntersection,
   ResolutionOptions,
   RenderParameters,
+  RenderStatistics,
   AnyIntersection,
   AddModelOptions,
   Image360IconIntersection,
@@ -61,6 +62,7 @@ import type { RevealOptions } from '../RevealOptions';
 
 import { Spinner } from '../../utilities/Spinner';
 
+import { createRenderStatistics } from './createRenderStatistics';
 import type { ViewerState } from '../../utilities/ViewStateHelper';
 import { ViewStateHelper } from '../../utilities/ViewStateHelper';
 import { RevealManagerHelper } from '../../storage/RevealManagerHelper';
@@ -195,6 +197,8 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
   private readonly cameraManagerClock = new Clock();
   private _clippingNeedsUpdate: boolean = false;
   private _forceStopRendering: boolean = false;
+  /** Copied after each frame, since rendering something else, such as when picking, resets it. */
+  private _lastFrameWebGlInfo: WebGLRenderer['info']['render'];
 
   private readonly spinner: Spinner;
 
@@ -270,6 +274,46 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
    */
   public set pointCloudBudget(budget: PointCloudBudget) {
     this.revealManager.pointCloudBudget = budget;
+  }
+
+  /**
+   * Gets the graphics API point clouds are currently drawn with.
+   * @beta
+   */
+  public get pointCloudBackend(): PointCloudBackend {
+    return this.revealManager.pointCloudBackend;
+  }
+
+  /**
+   * Selects whether point clouds are drawn with WebGL2 (the default) or WebGPU. Can be changed at any
+   * time. Loaded models are kept, and how they are loaded and styled does not depend on the backend.
+   * Everything else in the scene is always drawn with WebGL2.
+   *
+   * If WebGPU stops working later, the viewer goes back to WebGL2.
+   * @param backend Graphics API to draw point clouds with.
+   * @throws If WebGPU is requested, but not supported by the browser or GPU. The viewer then keeps
+   * using the current backend.
+   * @example
+   * ```js
+   * await viewer.setPointCloudBackend('webgpu');
+   * ```
+   * @beta
+   */
+  public async setPointCloudBackend(backend: PointCloudBackend): Promise<void> {
+    await this.revealManager.setPointCloudBackend(backend);
+  }
+
+  /**
+   * Gets how much geometry was drawn in the last frame, counting both WebGL2 and WebGPU.
+   * The viewer only draws a new frame when something has changed.
+   * @beta
+   */
+  public get renderStatistics(): RenderStatistics {
+    return createRenderStatistics(
+      this.pointCloudBackend,
+      { render: this._lastFrameWebGlInfo },
+      this.revealManager.webGpuPointCloudStatistics
+    );
   }
 
   /**
@@ -420,6 +464,7 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     this.revealManager.on('loadingStateChanged', handleLoading);
     this._unsubsribeOnLoading = () => this.revealManager.off('loadingStateChanged', handleLoading);
 
+    this._lastFrameWebGlInfo = { ...this.renderer.info.render };
     this.animate(0);
 
     MetricsLogger.trackEvent('construct3dViewer', {
@@ -1986,6 +2031,7 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
       customObject.beforeRender(camera);
     });
     this.revealManager.render(camera);
+    this._lastFrameWebGlInfo = { ...this.renderer.info.render };
     if (this.revealManager.pickCacheInvalidator.consume()) {
       this._pointCloudPickingHandler.invalidatePickCache();
       this._pickingHandler.invalidatePickCache();

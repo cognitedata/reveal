@@ -185,6 +185,35 @@ const viewer = new Cognite3DViewer(
   });
 ```
 
+## Drawing point clouds with WebGPU
+
+:::caution
+This is a beta feature and may change.
+:::
+
+Point clouds are drawn with WebGL2 by default. Use `Cognite3DViewer.setPointCloudBackend()` to draw them with
+WebGPU instead. This can be changed at any time, and doesn't affect how models are loaded or styled. CAD models,
+360 images and custom objects are always drawn with WebGL2.
+
+```js
+try {
+  await viewer.setPointCloudBackend('webgpu');
+} catch (error) {
+  // Not supported by the browser or GPU. The viewer keeps using WebGL2.
+}
+
+await viewer.setPointCloudBackend('webgl2'); // Go back to WebGL2
+```
+
+If WebGPU stops working later, the viewer goes back to WebGL2. `Cognite3DViewer.pointCloudBackend` always gives the
+backend in use.
+
+To compare the two, use `Cognite3DViewer.renderStatistics`, which tells how much was drawn in the last frame:
+
+```js
+const { points, triangles, lines, vertices, drawCalls, webGpu } = viewer.renderStatistics;
+```
+
 ## Classification filtering
 
 Some point clouds have classification information associated with each point.  This can

@@ -541,6 +541,8 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     onClick360Images(event: PointerEvent): Promise<boolean>;
     // @beta
     onHover360Images(event: PointerEvent): boolean;
+    // @beta
+    get pointCloudBackend(): PointCloudBackend;
     get pointCloudBudget(): PointCloudBudget;
     set pointCloudBudget(budget: PointCloudBudget);
     // @deprecated
@@ -551,6 +553,8 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     removeModel(model: CogniteModel<DataSourceT>): void;
     removeObject3D(object: Object3D): void;
     get renderParameters(): RenderParameters;
+    // @beta
+    get renderStatistics(): RenderStatistics;
     requestRedraw(): void;
     setBackgroundColor(backgroundColor: {
         color?: Color;
@@ -563,6 +567,8 @@ export class Cognite3DViewer<DataSourceT extends DataSourceType = ClassicDataSou
     // @beta
     setImage360DragMode(mode: Image360DragMode): void;
     setLogLevel(level: 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'silent' | 'none'): void;
+    // @beta
+    setPointCloudBackend(backend: PointCloudBackend): Promise<void>;
     setResolutionOptions(options: ResolutionOptions): void;
     setViewState(state: ViewerState): Promise<void>;
     // @beta
@@ -1936,6 +1942,9 @@ export type PointCloudAppearance = {
     visible?: boolean;
 };
 
+// @beta
+export type PointCloudBackend = 'webgl2' | 'webgpu';
+
 // @public
 export type PointCloudBudget = {
     readonly numberOfPoints: number;
@@ -2079,6 +2088,21 @@ export type RelativePosition = {
 // @public
 export type RenderParameters = {
     renderSize: Vector2;
+};
+
+// @beta
+export type RenderStatistics = {
+    pointCloudBackend: PointCloudBackend;
+    drawCalls: number;
+    points: number;
+    triangles: number;
+    lines: number;
+    vertices: number;
+    webGpu?: {
+        computePoints: number;
+        gpuTimeMs: number | undefined;
+        pointBufferBytes: number;
+    };
 };
 
 // @public

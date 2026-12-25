@@ -39,6 +39,7 @@ import { Image360UI } from '../utils/Image360UI';
 import { Image360StylingUI } from '../utils/Image360StylingUI';
 import { LoadGltfUi } from '../utils/LoadGltfUi';
 import { PrioritizedNodesUI } from '../utils/PrioritizedNodesUI';
+import { RenderStatisticsUi } from '../utils/RenderStatisticsUi';
 import { createFunnyButton } from '../utils/PageVariationUtils';
 import { getCogniteClient } from '../utils/example-helpers';
 
@@ -247,6 +248,7 @@ export function Viewer() {
       const modelUi = new ModelUi(gui.addFolder('Models'), viewer, handleModelAdded);
 
       const renderGui = gui.addFolder('Rendering');
+      new RenderStatisticsUi(viewer, renderGui);
       const renderModes = [
         'Color',
         'Normal',
@@ -366,9 +368,9 @@ export function Viewer() {
         });
 
       viewer.on('sceneRendered', sceneRenderedEventArgs => {
-        guiState.debug.stats.drawCalls = sceneRenderedEventArgs.renderer.info.render.calls;
-        guiState.debug.stats.points = sceneRenderedEventArgs.renderer.info.render.points;
-        guiState.debug.stats.triangles = sceneRenderedEventArgs.renderer.info.render.triangles;
+        guiState.debug.stats.drawCalls = viewer.renderStatistics.drawCalls;
+        guiState.debug.stats.points = viewer.renderStatistics.points;
+        guiState.debug.stats.triangles = viewer.renderStatistics.triangles;
         guiState.debug.stats.geometries = sceneRenderedEventArgs.renderer.info.memory.geometries;
         guiState.debug.stats.textures = sceneRenderedEventArgs.renderer.info.memory.textures;
         guiState.debug.stats.renderTime = sceneRenderedEventArgs.renderTime;

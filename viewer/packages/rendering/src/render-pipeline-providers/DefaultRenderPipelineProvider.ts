@@ -22,6 +22,7 @@ import { WebGLRendererStateHelper } from '@reveal/utilities';
 import { PointCloudRenderPipelineProvider } from './PointCloudRenderPipelineProvider';
 import type { PointCloudMaterialManager } from '../PointCloudMaterialManager';
 import type { SettableRenderTarget } from '../rendering/SettableRenderTarget';
+import type { PointCloudBackend, WebGpuPointCloudStatistics } from '../webgpu/types';
 
 export class DefaultRenderPipelineProvider implements RenderPipelineProvider, SettableRenderTarget {
   private readonly _viewerScene: Scene;
@@ -58,6 +59,18 @@ export class DefaultRenderPipelineProvider implements RenderPipelineProvider, Se
     this._shadowMapPass.setEnabled(enabled);
     // Sun shading is tied to shadows so the default look stays unchanged.
     this._materialManager.setCadLightingEnabled(enabled);
+  }
+
+  public get pointCloudBackend(): PointCloudBackend {
+    return this._pointCloudRenderPipeline.backend;
+  }
+
+  public setPointCloudBackend(backend: PointCloudBackend): Promise<void> {
+    return this._pointCloudRenderPipeline.setBackend(backend);
+  }
+
+  public get webGpuPointCloudStatistics(): WebGpuPointCloudStatistics | undefined {
+    return this.shouldRenderPointClouds() ? this._pointCloudRenderPipeline.webGpuStatistics : undefined;
   }
 
   set renderOptions(renderOptions: RenderOptions) {
@@ -279,7 +292,10 @@ export class DefaultRenderPipelineProvider implements RenderPipelineProvider, Se
   }
 
   public get needsRedraw(): boolean {
-    return this._shadowMapPass.focusNeedsRedraw;
+    return (
+      this._shadowMapPass.focusNeedsRedraw ||
+      (this.shouldRenderPointClouds() && this._pointCloudRenderPipeline.needsRedraw)
+    );
   }
 
   private updateShadowCasterBounds(): void {

@@ -4,6 +4,7 @@
 
 import type { WebGLRenderer, Vector3 } from 'three';
 import type { RenderPass } from './RenderPass';
+import type { PointCloudBackend, WebGpuPointCloudStatistics } from './webgpu/types';
 
 /**
  * Defines a provider that provides a set of renderpasses
@@ -18,4 +19,8 @@ export interface RenderPipelineProvider {
   shadowsEnabled?: boolean;
   setShadowFocus?(focus: Vector3): void;
   readonly needsRedraw?: boolean;
+  readonly pointCloudBackend?: PointCloudBackend;
+  setPointCloudBackend?(backend: PointCloudBackend): Promise<void>;
+  /** What was drawn with WebGPU in the last frame, or undefined if WebGPU was not used. */
+  readonly webGpuPointCloudStatistics?: WebGpuPointCloudStatistics;
 }

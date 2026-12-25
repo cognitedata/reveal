@@ -11,7 +11,7 @@ import type { CameraManager } from '@reveal/camera-manager';
 
 import type { CogniteCadModel } from '@reveal/cad-model';
 import type { DataSource } from '@reveal/data-source';
-import type { CustomObjectEffectMaterial, EdlOptions } from '@reveal/rendering';
+import type { CustomObjectEffectMaterial, EdlOptions, PointCloudBackend } from '@reveal/rendering';
 import { Cognite3DViewer } from './Cognite3DViewer';
 import { DefaultCameraManager } from '@reveal/camera-manager';
 import type { CommonModelOptions } from '@reveal/data-providers';
@@ -31,6 +31,36 @@ import type { ClassicDataSourceType, DataSourceType, DMDataSourceType } from '@r
  * @param itemsCulled Number of items deemed unnecessary to load in this batch.
  */
 export type OnLoadingCallback = (itemsLoaded: number, itemsRequested: number, itemsCulled: number) => void;
+
+/**
+ * How much geometry was drawn in a frame. Geometry that is drawn in several passes, for example when
+ * point blending is enabled, is counted once per pass.
+ * @beta
+ */
+export type RenderStatistics = {
+  /** The graphics API used for point clouds. */
+  pointCloudBackend: PointCloudBackend;
+  drawCalls: number;
+  /** Number of points, from point clouds and other point objects such as 360 image icons. */
+  points: number;
+  /** Number of triangles, including points that WebGPU draws as triangles. */
+  triangles: number;
+  lines: number;
+  /** Number of vertices, where a vertex shared between several triangles is counted for each of them. */
+  vertices: number;
+  /** Only available when point clouds are drawn with WebGPU. */
+  webGpu?: {
+    /**
+     * Number of points handled by a compute shader. These are points covering at most a few pixels, and
+     * points outside the view. The other points are drawn as triangles.
+     */
+    computePoints: number;
+    /** Time the GPU spent drawing point clouds. Undefined if not measured yet, or not supported. */
+    gpuTimeMs: number | undefined;
+    /** GPU memory used by loaded points, in bytes. */
+    pointBufferBytes: number;
+  };
+};
 
 /**
  * How dragging works inside a 360 image. When dragging left, `'rotateCamera'` turns the camera left,

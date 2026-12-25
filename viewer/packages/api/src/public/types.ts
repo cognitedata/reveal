@@ -21,7 +21,8 @@ export {
   PointSizeType,
   CustomObjectEffectMaterial,
   CadShadowReceiverForCustomObjectMaterial,
-  type TextureVariationType
+  type TextureVariationType,
+  type PointCloudBackend
 } from '@reveal/rendering';
 
 /**

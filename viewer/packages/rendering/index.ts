@@ -36,4 +36,5 @@ export { BasicPipelineExecutor } from './src/pipeline-executors/BasicPipelineExe
 export type { RenderPipelineExecutor } from './src/RenderPipelineExecutor';
 export type { RenderPipelineProvider } from './src/RenderPipelineProvider';
 export { ResizeHandler } from './src/ResizeHandler';
+export type { PointCloudBackend, WebGpuPointCloudStatistics } from './src/webgpu/types';
 export type { SettableRenderTarget } from './src/rendering/SettableRenderTarget';
