@@ -5,6 +5,8 @@
 import type { PointCloudMetadata } from './PointCloudMetadata';
 import type { MetadataRepository } from '@reveal/model-base';
 
+import { once } from 'lodash-es';
+
 import { ConcurrencyLimiter, transformCameraConfiguration } from '@reveal/utilities';
 
 import type {
@@ -26,7 +28,7 @@ const DEFAULT_MAX_CONCURRENT_METADATA_LOADS = 16;
 // Caps how many DM models can list their full signed-files set at the same time.
 const DEFAULT_MAX_CONCURRENT_SIGNED_FILE_LISTINGS = 4;
 
-// How long after a model's metadata has loaded its full signed-files listing is allowed to start.
+// How long after a model starts streaming points its full signed-files listing is allowed to start.
 const DEFAULT_SIGNED_FILE_LISTING_START_DELAY_MS = 2000;
 
 export class PointCloudMetadataRepository implements MetadataRepository<Promise<PointCloudMetadata>> {
@@ -141,20 +143,21 @@ export class PointCloudMetadataRepository implements MetadataRepository<Promise<
     if (eptItem === undefined) {
       throw new Error(`File "${fileName}" not found in signed files response`);
     }
-    // Only list the model's files once its signed files are known to work: when ept.json is missing the
-    // caller falls back to the base URL and the listing would be a wasted request holding a limiter slot.
+    // Only a performance optimization once points are streamed, so it is left to when the model comes into view.
     const getFileUrlsForModel = this._modelDataProvider.getFileUrlsForModel.bind(this._modelDataProvider);
-    void this.afterListingStartDelay()
-      .then(() => this._signedFileListingLimiter.run(() => getFileUrlsForModel(signedFilesBaseUrl, modelIdentifier)))
-      .then(items => {
-        signedFilesItems.push(...items);
-      })
-      .catch(error => {
-        const message = error instanceof Error ? error.message : String(error);
-        console.warn(
-          `[PointCloudMetadataRepository] Background preload of signed-files list failed; nodes will resolve signed URLs on demand via filter. ${message}`
-        );
-      });
+    const listAllFiles = once(() => {
+      void this.afterListingStartDelay()
+        .then(() => this._signedFileListingLimiter.run(() => getFileUrlsForModel(signedFilesBaseUrl, modelIdentifier)))
+        .then(items => {
+          signedFilesItems.push(...items);
+        })
+        .catch(error => {
+          const message = error instanceof Error ? error.message : String(error);
+          console.warn(
+            `[PointCloudMetadataRepository] Background preload of signed-files list failed; nodes will resolve signed URLs on demand via filter. ${message}`
+          );
+        });
+    });
 
     const rootHierarchyItem = rootHierarchyItems.find(
       item => item.fileName === rootHierarchyPath || item.fileName.endsWith('/' + rootHierarchyPath)
@@ -169,7 +172,7 @@ export class PointCloudMetadataRepository implements MetadataRepository<Promise<
     ]);
 
     return {
-      signedFiles: { items: signedFilesItems },
+      signedFiles: { items: signedFilesItems, listAllFiles },
       fileData: fileData as EptJson
     };
   }

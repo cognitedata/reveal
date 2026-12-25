@@ -6,7 +6,7 @@ import type { NodeAppearanceProvider, NodeAppearance, PrioritizedArea } from '@r
 import { type NodeTransformProvider } from '@reveal/cad-styling';
 import { throttle } from 'lodash-es';
 import type { SectorScene, CadModelMetadata, WantedSector, ConsumedSector } from '@reveal/cad-parsers';
-import { RootSectorNode } from '@reveal/cad-parsers';
+import { LevelOfDetail, RootSectorNode } from '@reveal/cad-parsers';
 import type { SectorRepository } from '@reveal/sector-loader';
 import type { ParsedGeometry } from '@reveal/sector-parser';
 import type { StyledTreeIndexSets, CadMaterial } from '@reveal/rendering';
@@ -183,7 +183,14 @@ export class CadNode extends Object3D<Object3DEventMap & { update: undefined }> 
   }
 
   public loadSector(sector: WantedSector, abortSignal?: AbortSignal): Promise<ConsumedSector> {
-    return this._sectorRepository.loadSector(sector, abortSignal);
+    const { loadSectorSignedUrls } = this._cadModelMetadata;
+    if (loadSectorSignedUrls === undefined || sector.levelOfDetail === LevelOfDetail.Discarded) {
+      return this._sectorRepository.loadSector(sector, abortSignal);
+    }
+    return loadSectorSignedUrls().then(signedUrls => {
+      sector.metadata.signedUrl = signedUrls.get(sector.metadata.id);
+      return this._sectorRepository.loadSector(sector, abortSignal);
+    });
   }
 
   /**

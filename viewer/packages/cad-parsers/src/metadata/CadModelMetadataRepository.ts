@@ -3,8 +3,10 @@
  */
 
 import { Matrix4 } from 'three';
+import { once } from 'lodash-es';
 
 import { CadMetadataParser } from './CadMetadataParser';
+import { createSectorSignedUrlMap } from './createSectorSignedUrlMap';
 
 import type { SectorScene } from '../utilities/types';
 import { getDistanceToMeterConversionFactor } from '../utilities/types';
@@ -57,6 +59,10 @@ export class CadModelMetadataRepository implements MetadataRepository<Promise<Ca
       modelIdentifier,
       modelBaseUrl: blobBaseUrl,
       signedFilesBaseUrl,
+      loadSectorSignedUrls:
+        signedFilesBaseUrl !== undefined
+          ? once(() => this.loadSectorSignedUrls(modelIdentifier, signedFilesBaseUrl, jsonData.fileData))
+          : undefined,
       // Clip box is not loaded, it must be set elsewhere
       geometryClipBox: null,
       format: cadOutput.format as File3dFormat,
@@ -100,15 +106,11 @@ export class CadModelMetadataRepository implements MetadataRepository<Promise<Ca
     if (this._modelDataProvider.getFileUrlsForModel === undefined) {
       throw new Error('Model data provider does not support signed file fetching');
     }
-    const filteredSceneItemsPromise = this._modelDataProvider.getFileUrlsForModel(
+    const filteredSceneItems = await this._modelDataProvider.getFileUrlsForModel(
       signedFilesBaseUrl,
       modelIdentifier,
       fileName
     );
-    const allItemsPromise = this._modelDataProvider.getFileUrlsForModel(signedFilesBaseUrl, modelIdentifier);
-    allItemsPromise.catch(() => {});
-
-    const filteredSceneItems = await filteredSceneItemsPromise;
     const sceneItem = filteredSceneItems.find(
       item => item.fileName === fileName || item.fileName.endsWith('/' + fileName)
     );
@@ -116,14 +118,28 @@ export class CadModelMetadataRepository implements MetadataRepository<Promise<Ca
     if (sceneItem === undefined) {
       throw new Error(`File "${fileName}" not found in signed files response`);
     }
-    const [fileData, items] = await Promise.all([
-      this._modelDataProvider.getJsonFile('', sceneItem.signedUrl),
-      allItemsPromise
-    ]);
+    const fileData = await this._modelDataProvider.getJsonFile('', sceneItem.signedUrl);
     return {
-      signedFiles: { items },
+      signedFiles: undefined,
       fileData: fileData as CadSceneRootMetadata
     };
+  }
+
+  /**
+   * Sectors without a signed URL are loaded from the base URL of the model, so failing to list the files is not fatal.
+   */
+  private async loadSectorSignedUrls(
+    modelIdentifier: ModelIdentifier,
+    signedFilesBaseUrl: string,
+    { sectors }: CadSceneRootMetadata
+  ): Promise<ReadonlyMap<number, string>> {
+    try {
+      const signedFiles = await this._modelDataProvider.getFileUrlsForModel?.(signedFilesBaseUrl, modelIdentifier);
+      return createSectorSignedUrlMap(sectors, signedFiles ?? []);
+    } catch (error) {
+      console.warn(`Failed to list signed files of CAD model: ${error}. Using fallback to base URL fetching.`);
+      return new Map();
+    }
   }
 
   private async loadCadMetadataFromBaseUrl(

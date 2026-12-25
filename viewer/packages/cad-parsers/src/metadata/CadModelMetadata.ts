@@ -33,6 +33,11 @@ export interface CadModelMetadata {
    */
   readonly signedFilesBaseUrl: string | undefined;
   /**
+   * Finds the signed URLs of the sectors by sector ID, if the model supports signed files. All files of the model are
+   * listed the first time it is called, so it should not be called before a sector is needed.
+   */
+  readonly loadSectorSignedUrls?: () => Promise<ReadonlyMap<number, string>>;
+  /**
    * If not null, geometry outside this box might be clipped
    * away to avoid representing unused geometry. Will typically
    * be used with geometry filters where only a part of the model

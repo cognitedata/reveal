@@ -201,24 +201,6 @@ describe('CadMetadataParserGltf', () => {
     expectBoxesEqual(rootBoundingBox, expectedBoundingBox);
   });
 
-  test.each<[SignedFileItem[], string | undefined]>([
-    [[{ fileName: '0.glb', signedUrl: 'https://signed.url/sector.glb', subPath: '' }], 'https://signed.url/sector.glb'],
-    [[], undefined]
-  ])(
-    'resolves sector signedUrl from signedFiles entry (createV9SceneSectorMetadata(0): "0.glb")',
-    (signedFiles, expectedUrl) => {
-      const sectorRoot = createV9SceneSectorMetadata(0);
-      const fileData: CadSceneRootMetadata = {
-        version: 9,
-        maxTreeIndex: 8000,
-        unit: 'Meters',
-        sectors: [sectorRoot]
-      };
-      const scene = parseCadMetadataGltf(wrapMetadata(fileData, signedFiles));
-      expect(scene.root.signedUrl).toBe(expectedUrl);
-    }
-  );
-
   function expectBoxesEqual(box0: Box3, box1: Box3) {
     expectVectorsEqual(box0.min, box1.min);
     expectVectorsEqual(box0.max, box1.max);

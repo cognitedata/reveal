@@ -4,11 +4,22 @@
 
 import type { SignedFileItem } from '../types';
 
+export type SignedFiles = {
+  /**
+   * The signed files that are known so far.
+   */
+  readonly items: SignedFileItem[];
+  /**
+   * Starts listing all files of the model in the background and adds them to `items`. Does nothing if already called.
+   */
+  readonly listAllFiles?: () => void;
+};
+
 export type MetadataWithSignedFiles<T> = {
   /**
    * Signed files metadata.
    */
-  readonly signedFiles: { items: SignedFileItem[] } | undefined;
+  readonly signedFiles: SignedFiles | undefined;
   /**
    * File Data with metadata.
    */

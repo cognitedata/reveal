@@ -102,7 +102,7 @@ describe(PointCloudMetadataRepository.name, () => {
     expect(result.signedFiles?.items).toEqual([]);
   });
 
-  test('DM model resolves via filtered ept.json and root-hierarchy calls, then streams the full list into signedFiles.items in the background', async () => {
+  test('DM model resolves via filtered ept.json and root-hierarchy calls, then streams the full list into signedFiles.items when asked to', async () => {
     const signedFilesBaseUrl = 'https://api.example.com/3d/output/files';
     let releaseFullList!: () => void;
     const fullListPromise = new Promise<SignedFileItem[]>(resolve => {
@@ -132,7 +132,8 @@ describe(PointCloudMetadataRepository.name, () => {
       dmIdentifier,
       'ept-hierarchy/0-0-0-0.json'
     );
-    expect(dataProvider.getFileUrlsForModel).toHaveBeenCalledWith(signedFilesBaseUrl, dmIdentifier);
+    await new Promise(resolve => setImmediate(resolve));
+    expect(dataProvider.getFileUrlsForModel).not.toHaveBeenCalledWith(signedFilesBaseUrl, dmIdentifier);
     expect(dataProvider.getFileUrlsForModel).not.toHaveBeenCalledWith(
       signedFilesBaseUrl,
       dmIdentifier,
@@ -143,9 +144,14 @@ describe(PointCloudMetadataRepository.name, () => {
     expect(result.signedFiles?.items).toEqual([]);
     expect(result.signedFilesBaseUrl).toBe(signedFilesBaseUrl);
 
+    result.signedFiles?.listAllFiles?.();
+    result.signedFiles?.listAllFiles?.();
     releaseFullList();
     await new Promise(resolve => setImmediate(resolve));
     expect(result.signedFiles?.items).toEqual([eptJsonItem, rootHierarchyItem, rootBinaryItem, otherBinaryItem]);
+    expect(
+      vi.mocked(dataProvider.getFileUrlsForModel!).mock.calls.filter(([, , fileName]) => fileName === undefined)
+    ).toHaveLength(1);
   });
 
   test.each([
@@ -176,6 +182,7 @@ describe(PointCloudMetadataRepository.name, () => {
       0
     );
     const result = await repo.loadData(dmIdentifier);
+    result.signedFiles?.listAllFiles?.();
     await new Promise(resolve => setImmediate(resolve));
 
     expect(result.signedFiles?.items).toEqual([]);
@@ -279,6 +286,8 @@ describe(PointCloudMetadataRepository.name, () => {
       )
     );
 
+    results.forEach(result => result.signedFiles?.listAllFiles?.());
+
     // Every model's metadata is loaded while only the capped number of listings has started.
     expect(results).toHaveLength(modelCount);
     await vi.waitFor(() => expect(pendingListings.length).toBe(maxConcurrentListings));
@@ -310,7 +319,7 @@ describe(PointCloudMetadataRepository.name, () => {
       vi.useRealTimers();
     });
 
-    test('metadata loads without waiting for the delay, and the full listing only starts once it has passed', async () => {
+    test('the full listing only starts once the delay has passed after asking for it', async () => {
       vi.useFakeTimers();
       const dataProvider = createDMDataProvider({
         filteredResponses: { 'ept.json': [eptJsonItem], 'ept-hierarchy/0-0-0-0.json': [rootHierarchyItem] },
@@ -328,8 +337,10 @@ describe(PointCloudMetadataRepository.name, () => {
       const result = await repo.loadData(dmIdentifier);
 
       expect(result.scene).toEqual(minimalEptJson);
+      await vi.advanceTimersByTimeAsync(startDelayMs * 2);
       expect(fullListCalls(dataProvider)).toHaveLength(0);
 
+      result.signedFiles?.listAllFiles?.();
       await vi.advanceTimersByTimeAsync(startDelayMs - 1);
       expect(fullListCalls(dataProvider)).toHaveLength(0);
       expect(result.signedFiles?.items).toEqual([]);
@@ -353,6 +364,7 @@ describe(PointCloudMetadataRepository.name, () => {
       );
 
       const result = await repo.loadData(dmIdentifier);
+      result.signedFiles?.listAllFiles?.();
       await vi.advanceTimersByTimeAsync(startDelayMs * 2);
 
       expect(result.signedFilesBaseUrl).toBeUndefined();
@@ -377,6 +389,7 @@ describe(PointCloudMetadataRepository.name, () => {
       );
 
       const result = await repo.loadData(dmIdentifier);
+      result.signedFiles?.listAllFiles?.();
       await vi.advanceTimersByTimeAsync(startDelayMs);
 
       expect(result.signedFiles?.items).toEqual([]);

@@ -18,5 +18,8 @@ export type SectorMetadata = {
   readonly minDiagonalLength: number;
   readonly downloadSize: number;
   readonly geometryBoundingBox: Box3;
-  readonly signedUrl?: string;
+  /**
+   * Set when the sector is about to be loaded, for models with signed files.
+   */
+  signedUrl?: string;
 };

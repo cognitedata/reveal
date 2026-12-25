@@ -8,6 +8,7 @@ import type { MetadataWithSignedFiles, ModelDataProvider } from '@reveal/data-pr
 import { CdfModelIdentifier } from '@reveal/data-providers';
 import { HttpError } from '@cognite/sdk';
 import type { EptJson } from '../loading/EptJson';
+import { globalNumNodesLoading } from '../loading/globalLoadingCounter';
 import {
   createMockEptGeometry,
   createMockModelDataProvider,
@@ -230,6 +231,54 @@ describe(PointCloudEptGeometryNode.name, () => {
 
       const children = node.getChildren();
       expect(children.map(c => c.numPoints).sort((a, b) => a - b)).toEqual([5, 10]);
+    });
+  });
+
+  describe('load', () => {
+    function createNode(getJsonFile: ModelDataProvider['getJsonFile']) {
+      const listAllFiles = vi.fn();
+      const node = new PointCloudEptGeometryNode(
+        createMockEptGeometry(),
+        createMockModelDataProvider({ getJsonFile }),
+        new CdfModelIdentifier(10, 20),
+        { signedFiles: { items: [], listAllFiles }, fileData: {} as Partial<EptJson> as EptJson },
+        undefined
+      );
+      const loadPoints = vi.spyOn(node, 'loadPoints').mockImplementation(async () => node.markAsNotLoading());
+      return { node, loadPoints, listAllFiles };
+    }
+
+    test('does not load the hierarchy of the root again', async () => {
+      const getJsonFile = vi.fn(async () => ({ '0-0-0-0': 100, '1-0-0-0': 10 }));
+      const { node, loadPoints } = createNode(getJsonFile as ModelDataProvider['getJsonFile']);
+      await node.loadHierarchy();
+
+      await node.load();
+
+      expect(getJsonFile).toHaveBeenCalledTimes(1);
+      expect(loadPoints).toHaveBeenCalledTimes(1);
+    });
+
+    test('lists all files when the root is loaded, not when only its hierarchy is', async () => {
+      const { node, listAllFiles } = createNode((async () => ({})) as ModelDataProvider['getJsonFile']);
+
+      await node.loadHierarchy();
+      expect(listAllFiles).not.toHaveBeenCalled();
+
+      await node.load();
+      expect(listAllFiles).toHaveBeenCalledTimes(1);
+    });
+
+    test('can be loaded again after failing', async () => {
+      const { node, loadPoints } = createNode((async () => ({})) as ModelDataProvider['getJsonFile']);
+      const nodesLoadingBefore = globalNumNodesLoading;
+      loadPoints.mockRejectedValueOnce(new Error('decoding failed'));
+
+      await expect(node.load()).rejects.toThrow('decoding failed');
+      expect(globalNumNodesLoading).toBe(nodesLoadingBefore);
+
+      await node.load();
+      expect(loadPoints).toHaveBeenCalledTimes(2);
     });
   });
 });

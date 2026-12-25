@@ -27,6 +27,7 @@ import type {
   ModelIdentifier,
   StylableObject
 } from '@reveal/data-providers';
+import { MetricsLogger } from '@reveal/metrics';
 import { throttle } from 'lodash-es';
 import { createVisibilityTextureData } from './utils/utils';
 import type { PointCloudEptGeometry } from './geometry/PointCloudEptGeometry';
@@ -326,9 +327,14 @@ export class Potree implements IPotree {
     const nodeLoadPromises: Promise<void>[] = [];
     for (let i = 0; i < numNodesToLoad; i++) {
       nodeLoadPromises.push(
-        updateInfo.notLoadedGeometry[i].load().then(() => {
-          this._throttledUpdateFunc(pointClouds, camera, renderer);
-        })
+        updateInfo.notLoadedGeometry[i].load().then(
+          () => {
+            this._throttledUpdateFunc(pointClouds, camera, renderer);
+          },
+          error => {
+            MetricsLogger.trackError(error as Error, { moduleName: 'Potree', methodName: 'updateVisibility' });
+          }
+        )
       );
     }
 

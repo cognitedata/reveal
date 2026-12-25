@@ -31,7 +31,8 @@ export class EptLoader {
       );
 
       geometry.root = root;
-      await geometry.root.load();
+      // The points are loaded when the model comes into view
+      await root.loadHierarchy();
       return geometry;
     });
   }
@@ -56,7 +57,8 @@ export class EptLoader {
     );
 
     geometry.root = root;
-    await geometry.root.load();
+    // The points are loaded when the model comes into view
+    await root.loadHierarchy();
     return geometry;
   }
 }

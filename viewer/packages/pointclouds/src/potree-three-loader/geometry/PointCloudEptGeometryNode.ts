@@ -53,6 +53,7 @@ export class PointCloudEptGeometryNode implements IPointCloudTreeGeometryNode {
 
   private _loading: boolean;
   private _loaded: boolean;
+  private _hierarchyLoaded = false;
   private _parent: PointCloudEptGeometryNode | undefined = undefined;
 
   private _isLeafNode: boolean;
@@ -295,10 +296,17 @@ export class PointCloudEptGeometryNode implements IPointCloudTreeGeometryNode {
     this._loading = true;
     incrementGlobalNumNodesLoading();
 
-    if (this._numPoints == -1) await this.loadHierarchy();
+    if (this._level === 0 && 'signedFiles' in this._eptMetadata) {
+      this._eptMetadata.signedFiles?.listAllFiles?.();
+    }
 
-    await this.loadPoints();
-    return Promise.resolve();
+    try {
+      if (this._numPoints == -1 && !this._hierarchyLoaded) await this.loadHierarchy();
+      await this.loadPoints();
+    } catch (error) {
+      if (this._loading) this.markAsNotLoading();
+      throw error;
+    }
   }
 
   async loadPoints(): Promise<void> {
@@ -403,6 +411,7 @@ export class PointCloudEptGeometryNode implements IPointCloudTreeGeometryNode {
       parentNode.addChild(node);
       nodes[key.name()] = node;
     });
+    this._hierarchyLoaded = true;
   }
 
   doneLoading(bufferGeometry: BufferGeometry, _tightBoundingBox: Box3, np: number, _mean: Vector3): void {

@@ -7,7 +7,8 @@ import type {
   BlobOutputMetadata,
   ModelDataProvider,
   ModelIdentifier,
-  ModelMetadataProvider
+  ModelMetadataProvider,
+  SignedFileItem
 } from '@reveal/data-providers';
 import { File3dFormat, LocalModelIdentifier, DMModelIdentifier } from '@reveal/data-providers';
 
@@ -33,7 +34,7 @@ describe(CadModelMetadataRepository.name, () => {
     expect(cadModelMetadata.formatVersion).toBe(9);
   });
 
-  test('Classic model wraps getJsonFile result with empty signedFiles', async () => {
+  test('Classic model does not have signed sector URLs', async () => {
     const availableOutputs = [v9BlobOutputMetadata];
     const mockedMetadataProvider = createMockedMetadataProvider(availableOutputs);
     const mockedModelDataProvider = createMockedModelDataProvider();
@@ -41,14 +42,13 @@ describe(CadModelMetadataRepository.name, () => {
 
     const result = await repo.loadData(new LocalModelIdentifier('test-model'));
 
-    expect(result.scene.root.signedUrl).toBeUndefined();
+    expect(result.loadSectorSignedUrls).toBeUndefined();
   });
 
-  test('DM model calls getFileUrlsForModel and populates sector signedUrl from signedFiles', async () => {
+  describe('sector signed URLs of DM models', () => {
     const signedFilesBaseUrl = 'https://api.cognitedata.com/api/v1/projects/myproj/3d/output/files';
-    const sectorSignedUrl = 'https://cdn.example.com/0_textured.glb';
-    const sceneJsonSignedUrl = 'https://cdn.example.com/scene.json';
-
+    const sceneJsonItem = { signedUrl: 'https://cdn.example.com/scene.json', fileName: 'scene.json', subPath: '' };
+    const sectorItem = { signedUrl: 'https://cdn.example.com/0_textured.glb', fileName: '0.glb', subPath: '' };
     const dmIdentifier = new DMModelIdentifier({
       modelId: 1,
       revisionId: 1,
@@ -56,81 +56,48 @@ describe(CadModelMetadataRepository.name, () => {
       revisionSpace: 'my-space'
     });
 
-    const sceneJsonItem = { signedUrl: sceneJsonSignedUrl, fileName: 'scene.json', subPath: '' };
-    const sectorItem = { signedUrl: sectorSignedUrl, fileName: '0.glb', subPath: '' };
-    const getFileUrlsForModelMock = vi.fn(async (_baseUrl: string, _id: ModelIdentifier, fileNameFilter?: string) =>
-      fileNameFilter === 'scene.json' ? [sceneJsonItem] : [sceneJsonItem, sectorItem]
-    );
+    async function loadDMModel(listAllFiles: () => Promise<SignedFileItem[]>) {
+      const getFileUrlsForModel = vi.fn(async (_baseUrl: string, _id: ModelIdentifier, fileNameFilter?: string) =>
+        fileNameFilter === 'scene.json' ? [sceneJsonItem] : listAllFiles()
+      );
+      const getJsonFile = vi.fn(async () => v9SceneSectorMetadata);
+      const repo = new CadModelMetadataRepository(
+        createMockedMetadataProvider([v9BlobOutputMetadata], signedFilesBaseUrl),
+        { ...createMockedModelDataProvider(), getFileUrlsForModel, getJsonFile }
+      );
+      return { metadata: await repo.loadData(dmIdentifier), getFileUrlsForModel, getJsonFile };
+    }
 
-    const getJsonFileMock = vi.fn(async () => v9SceneSectorMetadata);
+    test('loading metadata only requests scene.json', async () => {
+      const { getFileUrlsForModel, getJsonFile } = await loadDMModel(async () => [sceneJsonItem, sectorItem]);
 
-    const mockedMetadataProvider = createMockedMetadataProvider([v9BlobOutputMetadata], signedFilesBaseUrl);
-    const mockedModelDataProvider = {
-      ...createMockedModelDataProvider(),
-      getFileUrlsForModel: getFileUrlsForModelMock,
-      getJsonFile: getJsonFileMock
-    };
-
-    const repo = new CadModelMetadataRepository(mockedMetadataProvider, mockedModelDataProvider);
-    const result = await repo.loadData(dmIdentifier);
-
-    expect(getFileUrlsForModelMock).toHaveBeenCalledWith(signedFilesBaseUrl, dmIdentifier, 'scene.json');
-    expect(getFileUrlsForModelMock).toHaveBeenCalledWith(signedFilesBaseUrl, dmIdentifier);
-    expect(getJsonFileMock).toHaveBeenCalledWith('', sceneJsonSignedUrl);
-    expect(result.scene.root.signedUrl).toBe(sectorSignedUrl);
-  });
-
-  test('DM model requests scene.json via filter in parallel with the full signed-files list', async () => {
-    const signedFilesBaseUrl = 'https://api.cognitedata.com/api/v1/projects/myproj/3d/output/files';
-    const sectorSignedUrl = 'https://cdn.example.com/0_textured.glb';
-    const sceneJsonSignedUrl = 'https://cdn.example.com/scene.json';
-    const sceneJsonItem = { signedUrl: sceneJsonSignedUrl, fileName: 'scene.json', subPath: '' };
-    const sectorItem = { signedUrl: sectorSignedUrl, fileName: '0.glb', subPath: '' };
-
-    const dmIdentifier = new DMModelIdentifier({
-      modelId: 1,
-      revisionId: 1,
-      revisionExternalId: 'my-revision',
-      revisionSpace: 'my-space'
+      expect(getFileUrlsForModel.mock.calls).toEqual([[signedFilesBaseUrl, dmIdentifier, 'scene.json']]);
+      expect(getJsonFile).toHaveBeenCalledWith('', sceneJsonItem.signedUrl);
     });
 
-    let releaseFilteredCall!: () => void;
-    let releaseFullCall!: () => void;
-    const filteredCallStarted = vi.fn();
-    const fullCallStarted = vi.fn();
-    const getFileUrlsForModelMock = vi.fn(async (_baseUrl: string, _id: ModelIdentifier, fileNameFilter?: string) => {
-      if (fileNameFilter === 'scene.json') {
-        filteredCallStarted();
-        await new Promise<void>(resolve => (releaseFilteredCall = resolve));
-        return [sceneJsonItem];
-      }
-      fullCallStarted();
-      await new Promise<void>(resolve => (releaseFullCall = resolve));
-      return [sceneJsonItem, sectorItem];
+    test('all files are listed once, when the sector URLs are first asked for', async () => {
+      const { metadata, getFileUrlsForModel } = await loadDMModel(async () => [sceneJsonItem, sectorItem]);
+      getFileUrlsForModel.mockClear();
+
+      const [signedUrls] = await Promise.all([metadata.loadSectorSignedUrls?.(), metadata.loadSectorSignedUrls?.()]);
+
+      expect(getFileUrlsForModel.mock.calls).toEqual([[signedFilesBaseUrl, dmIdentifier]]);
+      expect(signedUrls?.get(0)).toBe(sectorItem.signedUrl);
     });
 
-    const mockedModelDataProvider = {
-      ...createMockedModelDataProvider(),
-      getFileUrlsForModel: getFileUrlsForModelMock,
-      getJsonFile: vi.fn(async () => v9SceneSectorMetadata)
-    };
+    test('a failing listing gives no signed URLs, so that sectors are loaded from the base URL', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { metadata } = await loadDMModel(async () => {
+        throw new Error('listing failed');
+      });
 
-    const repo = new CadModelMetadataRepository(
-      createMockedMetadataProvider([v9BlobOutputMetadata], signedFilesBaseUrl),
-      mockedModelDataProvider
-    );
-    const loadPromise = repo.loadData(dmIdentifier);
+      const signedUrls = await metadata.loadSectorSignedUrls?.();
 
-    // Yield to let both getFileUrlsForModel invocations register before either resolves.
-    await new Promise(resolve => setImmediate(resolve));
-    expect(filteredCallStarted).toHaveBeenCalledTimes(1);
-    expect(fullCallStarted).toHaveBeenCalledTimes(1);
-
-    releaseFilteredCall();
-    releaseFullCall();
-    const result = await loadPromise;
-
-    expect(result.scene.root.signedUrl).toBe(sectorSignedUrl);
+      expect(signedUrls?.size).toBe(0);
+      expect(metadata.modelBaseUrl).toBe(urlFromBlobId(v9BlobOutputMetadata.blobId));
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('listing failed'));
+      warnSpy.mockRestore();
+    });
   });
 
   test('DM model falls back to base URL fetching when loading via signed files fails', async () => {
@@ -155,7 +122,7 @@ describe(CadModelMetadataRepository.name, () => {
     const result = await repo.loadData(dmIdentifier);
 
     expect(result.signedFilesBaseUrl).toBeUndefined();
-    expect(result.scene.root.signedUrl).toBeUndefined();
+    expect(result.loadSectorSignedUrls).toBeUndefined();
     expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Failed to load CAD metadata from signed files'));
 
     warnSpy.mockRestore();

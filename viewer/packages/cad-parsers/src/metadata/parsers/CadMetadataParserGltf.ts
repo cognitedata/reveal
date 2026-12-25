@@ -8,7 +8,7 @@ import type { SectorScene } from '../../utilities/types';
 import { SectorSceneImpl } from '../../utilities/SectorScene';
 import type { BoundingBox, CadSceneRootMetadata, SceneSectorMetadata } from './types';
 import { MetricsLogger } from '@reveal/metrics';
-import type { MetadataWithSignedFiles, SignedFileItem } from '@reveal/data-providers';
+import type { MetadataWithSignedFiles } from '@reveal/data-providers';
 import type { SectorMetadata } from '../types';
 
 export function parseCadMetadataGltf(metadata: MetadataWithSignedFiles<CadSceneRootMetadata>): SectorScene {
@@ -26,7 +26,7 @@ export function parseCadMetadataGltf(metadata: MetadataWithSignedFiles<CadSceneR
   }
 
   metadata.fileData.sectors.forEach(s => {
-    const sector = createSectorMetadata(s, metadata.signedFiles?.items);
+    const sector = createSectorMetadata(s);
     sectorsById.set(s.id, sector);
     parentIds[s.id] = s.parentId ?? -1;
   });
@@ -65,10 +65,7 @@ export function toThreeBoundingBox(box: BoundingBox): Box3 {
   return new Box3(new Vector3(box.min.x, box.min.y, box.min.z), new Vector3(box.max.x, box.max.y, box.max.z));
 }
 
-function createSectorMetadata(
-  metadata: SceneSectorMetadata,
-  signedFiles: SignedFileItem[] | undefined
-): SectorMetadata {
+function createSectorMetadata(metadata: SceneSectorMetadata): SectorMetadata {
   const metadataBoundingBox = toThreeBoundingBox(metadata.boundingBox);
 
   let geometryBoundingBox: Box3;
@@ -86,10 +83,6 @@ function createSectorMetadata(
     subtreeBoundingBox = new Box3();
   }
 
-  const signedUrlItem = signedFiles?.find(
-    f => f.fileName === metadata.sectorFileName || f.fileName.endsWith('/' + metadata.sectorFileName)
-  );
-
   return {
     id: metadata.id,
     path: metadata.path,
@@ -102,7 +95,6 @@ function createSectorMetadata(
     maxDiagonalLength: metadata.maxDiagonalLength || 0,
     minDiagonalLength: metadata.minDiagonalLength || 0,
     sectorFileName: metadata.texturedFileName ?? metadata.sectorFileName,
-    signedUrl: signedUrlItem?.signedUrl,
     // Populated later
     children: []
   };

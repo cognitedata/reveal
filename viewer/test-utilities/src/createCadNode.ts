@@ -2,6 +2,7 @@
  * Copyright 2025 Cognite AS
  */
 import { CadNode } from '../../packages/cad-model';
+import type { CadModelMetadata } from '../../packages/cad-parsers';
 import type { SectorRepository } from '../../packages/sector-loader';
 import { Mock } from 'moq.ts';
 import { createCadModelMetadata } from './createCadModelMetadata';
@@ -17,6 +18,7 @@ export function createCadNode(
     sectorRepository?: SectorRepository;
     format?: File3dFormat;
     pickCacheInvalidator?: PickCacheInvalidator;
+    loadSectorSignedUrls?: CadModelMetadata['loadSectorSignedUrls'];
   },
   maxTreeIndex: number = 1
 ): CadNode {
@@ -25,7 +27,8 @@ export function createCadNode(
   const cadRoot = generateV9SectorTree(depth, children);
   const cadMetadata = {
     ...createCadModelMetadata(9, cadRoot, maxTreeIndex),
-    ...(overrides?.format !== undefined ? { format: overrides.format } : {})
+    ...(overrides?.format !== undefined ? { format: overrides.format } : {}),
+    loadSectorSignedUrls: overrides?.loadSectorSignedUrls
   };
 
   const mockSectorRepository =

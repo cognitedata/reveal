@@ -6,6 +6,7 @@ import type { Group } from 'three';
 import { Matrix4, BufferGeometry, BufferAttribute, Box3, Vector3, CanvasTexture, Mesh, Plane } from 'three';
 import { RevealGeometryCollectionType } from '@reveal/sector-parser';
 import type { ConsumedSector, ParsedMeshGeometry, WantedSector } from '@reveal/cad-parsers';
+import { LevelOfDetail } from '@reveal/cad-parsers';
 
 import { vi } from 'vitest';
 import { createCadNode } from '../../../../test-utilities/src/createCadNode';
@@ -318,6 +319,24 @@ describe(CadNode.name, () => {
     await cadNode.loadSector(wantedSector.object());
 
     expect(mockLoadSectorFn).toHaveBeenCalledWith(wantedSector.object(), undefined);
+  });
+
+  test('loadSector sets the signed URL of the sector before loading it', async () => {
+    const loadSector = vi.fn<SectorRepository['loadSector']>(async () => createMockedConsumedSector().object());
+    const sectorRepository = new Mock<SectorRepository>()
+      .setup(p => p.loadSector)
+      .returns(loadSector)
+      .object();
+    const loadSectorSignedUrls = vi.fn(async () => new Map([[1, 'https://signed.url/1.glb']]));
+    const cadNode = createCadNode(3, 3, { sectorRepository, loadSectorSignedUrls });
+    const createSector = (levelOfDetail: LevelOfDetail) =>
+      ({ levelOfDetail, metadata: { id: 1 } }) as Partial<WantedSector> as WantedSector;
+
+    await cadNode.loadSector(createSector(LevelOfDetail.Discarded));
+    expect(loadSectorSignedUrls).not.toHaveBeenCalled();
+
+    await cadNode.loadSector(createSector(LevelOfDetail.Detailed));
+    expect(loadSector.mock.lastCall?.[0].metadata.signedUrl).toBe('https://signed.url/1.glb');
   });
 
   test('releaseUnusedSector method delegates to sector repository', () => {
